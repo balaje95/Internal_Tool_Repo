@@ -543,6 +543,16 @@ input[type=checkbox]{accent-color:var(--primary)}
       Dry Run <span id="mode-pill" class="mode-safe">● Safe</span>
     </label>
   </div>
+  <details id="fo-row" style="display:none;margin-top:10px;font-size:.82rem">
+    <summary style="cursor:pointer;font-weight:600;color:var(--text-sub)">⚙ Fetch options <span id="fo-badge" class="jt-note"></span></summary>
+    <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;padding:10px 12px;margin-top:6px;background:var(--th-bg);border:1px solid var(--border);border-radius:8px">
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="fo-newest" onchange="foSave()"> Newest first</label>
+      <label style="display:flex;align-items:center;gap:6px">Only created on/after <input type="date" id="fo-from" class="inp" style="width:auto;padding:4px 8px" onchange="foSave()"></label>
+      <label style="display:flex;align-items:center;gap:6px">Stop after <input type="number" id="fo-max" class="inp" min="1" step="1" placeholder="all" style="width:90px;padding:4px 8px" oninput="foSave()"> records</label>
+      <button class="btn btn-g" style="padding:4px 12px;font-size:.78rem" onclick="foClear()">Clear</button>
+      <span class="jt-note" style="flex-basis:100%">For big accounts: pull only what you need instead of every page. "Created on/after" asks Zuper for newest-first and stops paging once it passes your date. If Zuper ignores the sort, everything is fetched and then filtered, so the result is still correct, just slower.</span>
+    </div>
+  </details>
   <div id="conn-msg" style="display:none" class="msg"></div>
 </div>
 
@@ -580,7 +590,7 @@ input[type=checkbox]{accent-color:var(--primary)}
   </div>
   <div style="display:flex;gap:10px;margin-bottom:8px;flex-wrap:wrap;align-items:center">
     <div style="position:relative;max-width:240px;width:100%">
-      <input class="inp" id="search" type="text" placeholder="🔍 Search…" style="width:100%;padding-right:30px" oninput="doSearch()">
+      <input class="inp" id="search" type="text" placeholder="🔍 Search…" style="width:100%;padding-right:30px" oninput="doSearchDebounced()">
       <button id="search-clear" onclick="clearSearch()" title="Clear search" style="display:none;position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:.85rem;color:var(--text-sub);line-height:1;padding:2px">✕</button>
     </div>
     <span id="rec-count" style="font-size:.75rem;color:#777">No records loaded</span>
@@ -835,6 +845,12 @@ input[type=checkbox]{accent-color:var(--primary)}
     <button class="btn btn-o"  id="retry-btn"   onclick="retryFailed()" style="display:none">↩ Retry Failed</button>
     <button class="btn btn-o"  onclick="hideDelete()">← Back</button>
   </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px">
+    <button class="btn btn-o" id="usage-btn" onclick="usageCheck()" title="Scan related records (jobs, quotes, invoices…) for references to the selected records before deleting them">🔗 Check usage</button>
+    <button class="btn btn-o" onclick="delPreviewCsv()" title="The exact list of records that will be deleted, with their visible columns and usage, for a sign-off before the run">⬇ Preview CSV</button>
+    <span class="jt-note" id="usage-hint"></span>
+  </div>
+  <div id="usage-out" style="display:none;margin-bottom:14px"></div>
   <div id="prog-wrap" style="display:none;margin-bottom:12px">
     <div class="prog-bar-wrap"><div class="prog-bar" id="prog-bar"></div></div>
     <div class="prog-lbl" id="prog-lbl">Ready</div>
@@ -870,7 +886,8 @@ input[type=checkbox]{accent-color:var(--primary)}
       <input class="inp" id="upd-value" placeholder='e.g. COMMERCIAL or true or 42' oninput="updRenderPreview()">
     </div>
   </div>
-  <div id="upd-preview" style="margin-bottom:14px"></div>
+  <div id="upd-preview" style="margin-bottom:6px"></div>
+  <div style="margin-bottom:14px"><button class="btn btn-o" style="font-size:.78rem;padding:5px 12px" onclick="updPreviewCsv()" title="Every selected record with its current value, the new value and whether it will change, for a customer sign-off before the run">⬇ Preview CSV (before → after)</button></div>
   <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;padding:12px 14px;background:var(--th-bg);border-radius:8px;border:1px solid var(--border);margin-bottom:14px">
     <label style="display:flex;align-items:center;gap:7px;font-size:.82rem;font-weight:600;cursor:pointer">
       <input type="checkbox" id="upd-dryrun" checked onchange="updateUpdPill()">
@@ -909,6 +926,7 @@ input[type=checkbox]{accent-color:var(--primary)}
   <div id="upd-log-actions" style="display:none;margin-top:8px">
     <button class="btn btn-o" onclick="downloadUpdateLog()">⬇ Download Log CSV</button>
   </div>
+  <div id="upd-undo" style="margin-top:14px"></div>
 </div>
 
 <!-- TRADE TYPE MAPPING (Parts & Services only) -->
@@ -1905,6 +1923,7 @@ function showConnected(accountName, region){
   { const b=$('restore-btn'); if(b) b.style.display='inline-flex'; }
   { const r=$('recipe-row'); if(r){ r.style.display='flex'; renderRecipeOptions(); } }
   $('fetch-btn').style.display='inline-flex';
+  { const fo=$('fo-row'); if(fo){ fo.style.display='block'; foLoad(); } }
   $('import-btn').style.display = modKey()==='product' ? 'inline-flex' : 'none';
   const _ttIBtn=$('tt-import-btn');if(_ttIBtn) _ttIBtn.style.display=modKey()==='product'?'inline-flex':'none';
   const _pkgIBtn=$('pkg-import-btn');if(_pkgIBtn) _pkgIBtn.style.display=modKey()==='package'?'inline-flex':'none';
@@ -1955,6 +1974,7 @@ function doDisconnect(){
   { const b=$('restore-btn'); if(b) b.style.display='none'; }
   { const rc=$('restore-card'); if(rc) rc.style.display='none'; }
   $('fetch-btn').style.display='none';
+  { const fo=$('fo-row'); if(fo) fo.style.display='none'; }
   $('import-btn').style.display='none';
   const _ttIBtnD=$('tt-import-btn');if(_ttIBtnD) _ttIBtnD.style.display='none';
   const ttImpCardD=$('tt-import-card');if(ttImpCardD) ttImpCardD.style.display='none';
@@ -2016,6 +2036,7 @@ async function doFetch(){
   // A refetch replaces the records the last scan grouped, so its groups (and the
   // panel's delete count, which is derived from them) are stale from here on.
   hideDedupPanel();
+  _foNote='';usageReset();
 
   // Resolve base URL — workflow module uses its own service URL
   let fetchBase=baseUrl();
@@ -2146,12 +2167,14 @@ async function doFetch(){
           const body=typeof cfg.fetchBody==='function'?cfg.fetchBody(p,limit):{page:p,count:limit};
           res=await fetch(fetchBase+endpoint,{method:'POST',headers:{...getHdrs(),'Content-Type':'application/json'},body:JSON.stringify(body)});
         }else{
-          res=await fetch(fetchBase+endpoint+'?'+pageParam+'='+p+'&'+limitParam+'='+limit+extraParams,{method:'GET',headers:getHdrs()});
+          res=await fetch(fetchBase+endpoint+'?'+pageParam+'='+p+'&'+limitParam+'='+limit+extraParams+fo.sortParam,{method:'GET',headers:getHdrs()});
         }
         if(!res.ok){const b=await res.text().catch(()=>'');throw new Error(res.status+' — '+b.slice(0,300));}
         const data=await res.json();
         return {recs:extractRecords(data,modKey())||[], totalPages:data.total_pages||data.totalPages||null, data};
       };
+      // Fetch options (newest first / created since / stop after N) — see foPrepare.
+      const fo=await foPrepare(cfg,sp=>fetchBase+endpoint+'?'+pageParam+'=1&'+limitParam+'='+limit+extraParams+sp);
       const BATCH=8; // pages fetched concurrently per round
       let stop=false;
       while(page<=maxPages && !stop){
@@ -2166,7 +2189,9 @@ async function doFetch(){
           allRecs.push(...recs);
           if(recs.length<limit || (totalPages&&pages[j]>=totalPages)) stop=true;
         }
+        if(fo.active&&foAfterBatch(fo,allRecs,results.map(x=>x.recs))) stop=true;
       }
+      if(fo.active) allRecs=foFinish(fo,allRecs);
     }
 
     // Apply transform if defined (e.g. flatten nested statuses, add computed fields)
@@ -2201,7 +2226,7 @@ async function doFetch(){
         seenUid.add(k); return true;
       });
     }
-    showMsg('fetch-msg','✓ Loaded '+allRecs.length+' record(s). UID field: "'+uidField+'".'+(_dupCount?' ('+_dupCount+' duplicate row(s) from repeated API pages removed.)':''),'ok');
+    showMsg('fetch-msg','✓ Loaded '+allRecs.length+' record(s). UID field: "'+uidField+'".'+(_dupCount?' ('+_dupCount+' duplicate row(s) from repeated API pages removed.)':'')+(_foNote?' ⚠ Partial load — '+_foNote:''),_foNote?'warn':'ok');
     $('s-total').textContent=allRecs.length;$('s-module').textContent=cfg.label;
     filtRecs=[...allRecs];renderTable();
     // Parts & Services: fill the "In CPQ" and "Vendors" columns (non-blocking).
@@ -2667,16 +2692,23 @@ function renderHeaders(){
   const tsa=$('thead-selall');if(tsa) tsa.checked=allSel;
 }
 function doSearch(){applyFilters();}
-function clearSearch(){const s=$('search');if(s) s.value='';applyFilters();}
+// Typing in the search box filters once the user pauses, not on every keystroke
+// (each pass scans every column of every record). doSearch() stays immediate for callers.
+let _searchTimer=null;
+function doSearchDebounced(){clearTimeout(_searchTimer);_searchTimer=setTimeout(applyFilters,150);}
+function clearSearch(){const s=$('search');if(s) s.value='';clearTimeout(_searchTimer);applyFilters();}
+// Sort filtRecs by the current sort column. Keys are computed once per record
+// rather than twice per comparison; numeric when both values parse, text otherwise.
+function sortFiltRecs(){
+  if(!sortCol) return;
+  const field=sortCol,dir=sortDir;
+  const keyed=filtRecs.map(r=>{const v=String(getF(r,field)||'').toLowerCase();return{r,v,n:parseFloat(v)};});
+  keyed.sort((a,b)=>(!isNaN(a.n)&&!isNaN(b.n))?dir*(a.n-b.n):dir*a.v.localeCompare(b.v));
+  filtRecs=keyed.map(k=>k.r);
+}
 function toggleSort(field){
   if(sortCol===field) sortDir=-sortDir; else{sortCol=field;sortDir=1;}
-  filtRecs.sort((a,b)=>{
-    const av=String(getF(a,field)||'').toLowerCase();
-    const bv=String(getF(b,field)||'').toLowerCase();
-    const an=parseFloat(av),bn=parseFloat(bv);
-    if(!isNaN(an)&&!isNaN(bn)) return sortDir*(an-bn);
-    return sortDir*av.localeCompare(bv);
-  });
+  sortFiltRecs();
   currentPage=1;renderHeaders();renderRows();renderPagination();
 }
 function renderRows(){
@@ -2776,7 +2808,7 @@ function syncDeactivateOnlyVisibility(){
   if(!supported&&$('deactivate-only')) $('deactivate-only').checked=false;
   onDeactivateOnlyChange();
 }
-function showDelete(){if(!selUids.size){alert('Select at least one record first.');return;}updSel();syncDeactivateOnlyVisibility();$('del-card').style.display='block';$('del-card').scrollIntoView({behavior:'smooth',block:'start'});}
+function showDelete(){if(!selUids.size){alert('Select at least one record first.');return;}updSel();syncDeactivateOnlyVisibility();usageSyncUi();$('del-card').style.display='block';$('del-card').scrollIntoView({behavior:'smooth',block:'start'});}
 function hideDelete(){$('del-card').style.display='none';}
 
 function logLine(uid,level,msg){const el=$('log');const d=document.createElement('div');d.className='log-'+level;d.textContent=(level==='ok'?'✓':level==='err'?'✗':'⚠')+' '+uid+' — '+msg;el.appendChild(d);el.scrollTop=el.scrollHeight;logRows.push({uid,status:level==='ok'?'success':level==='warn'?'warning':'failed',message:msg});}
@@ -3505,53 +3537,6 @@ function catObjUid(c){
 }
 function catObjName(c){
   return c.product_category_name||c.category_name||c.name||c.label||'';
-}
-
-// Create a product category if it doesn't already exist in impCategories.
-// Returns a valid UID string, or '' if unable to resolve.
-async function ensureCategoryExists(catName){
-  const trimmed=(catName||'').trim();
-  const key=trimmed.toLowerCase();
-  if(!key) return '';
-
-  // Check cache first
-  const existing=impCategories.find(c=>catObjName(c).trim().toLowerCase()===key);
-  if(existing){
-    const uid=catObjUid(existing);
-    if(uid){ return uid; }
-    console.warn('[ZDM] Category found but UID missing. Keys:',Object.keys(existing),'Value:',JSON.stringify(existing).slice(0,200));
-  }
-
-  // Create it via API
-  try{
-    const res=await fetch(baseUrl()+'products/category',{
-      method:'POST', headers:hdrs(),
-      body:JSON.stringify({product_category_name:trimmed})
-    });
-    const data=await res.json().catch(()=>({}));
-    if(res.ok){
-      // Handle {data: {...}} or {data: [{...}]} or flat object
-      const raw=data.data||data;
-      const newCat=Array.isArray(raw)?raw[0]:raw;
-      const newUid=catObjUid(newCat||{});
-      if(newUid){
-        impCategories.push({product_category_uid:newUid, product_category_name:trimmed});
-        impLog('Created category: "'+trimmed+'"','ok');
-        return newUid;
-      }
-      // POST succeeded but can't find UID — re-fetch to get it
-      console.warn('[ZDM] Category created but UID not in response:',JSON.stringify(data).slice(0,200));
-      await fetchImportMeta();
-      const refetch=impCategories.find(c=>catObjName(c).trim().toLowerCase()===key);
-      if(refetch){ const uid=catObjUid(refetch); if(uid) return uid; }
-    }
-    const msg=data.message||data.error||res.status;
-    impLog('⚠ Could not create category "'+trimmed+'" — '+msg+'. Rows with this category will fail.','warn');
-    return '';
-  }catch(e){
-    impLog('⚠ Error resolving category "'+trimmed+'": '+e.message,'warn');
-    return '';
-  }
 }
 function impLog(text, level){
   const el=$('ip-log');
@@ -4355,28 +4340,6 @@ async function migrateProposalTemplateRecord(rec,dry){
   }
 }
 
-function buildProposalTemplatePayload(rec,productUidMap,destJobCatUid,destJobStatUid){
-  const p=JSON.parse(JSON.stringify(rec));
-  ['proposal_template_uid','created_at','updated_at','created_by','_id','__v','company_uid',
-   'is_deleted','job_category','job_status','trigger',
-   '_tpl_name','_active_lbl','_cat_name','_status_name','_option_count','_item_count','_opts'].forEach(k=>delete p[k]);
-  p.job_category_uid=destJobCatUid||'';
-  p.job_status_uid=destJobStatUid||'';
-  const options=p.proposal_options||p.options||p.template_options||[];
-  for(const opt of options){
-    delete opt.option_uid;delete opt.proposal_option_uid;
-    const items=opt.line_items||opt.items||opt.proposal_line_items||[];
-    for(const item of items){
-      delete item.line_item_uid;delete item.proposal_line_item_uid;
-      item.product_uid=(productUidMap&&productUidMap[item.product_uid])||_relMap[item.product_uid]||'';
-      item.location_uid='';
-      if(item.formula_uid) item.formula_uid=_formulaUidMap[item.formula_uid]||'';
-      if(item.cpq_formula_uid) item.cpq_formula_uid=_formulaUidMap[item.cpq_formula_uid]||'';
-    }
-  }
-  return p;
-}
-
 // Single POST creates the template shell, then PUT sets body/subject
 function resolveTemplateType(rec){
   const t=(rec.type||'').toUpperCase().trim();
@@ -4909,17 +4872,6 @@ function onNotifStatChange(sel){
   if(!notifPerRecMapping[recUid]) notifPerRecMapping[recUid]={destCatUid:'',destStatUid:''};
   notifPerRecMapping[recUid].destStatUid=sel.value;
 }
-// No-op stubs kept for safety
-function onDestCatChange(){}
-function onDestStatusChange(){}
-
-// Safely extract a UID string from a category/status field that may be an object or a plain string
-function extractUid(val, uidKey){
-  if(!val) return '';
-  if(typeof val==='object') return val[uidKey]||val.uid||val.id||'';
-  return String(val);
-}
-
 function buildNotificationPayload(rec){
   // Look up per-notification destination mapping set in the mapping UI
   const recUid=String(rec[uidField]||'');
@@ -7304,6 +7256,7 @@ function applyFilters(){
     }
     return true;
   });
+  sortFiltRecs(); // keep the column sort (and its ▲/▼ arrow) true after filtering
   currentPage=1;_selectAllMode=false;hideSellAllBanner();
   renderHeaders();renderRows();renderPagination();
   $('rec-count').textContent=filtRecs.length+' of '+allRecs.length+' records';
@@ -7404,6 +7357,7 @@ function showUpdate(){
   sel.innerHTML=defs.map(f=>'<option value="'+esc(f.key)+'">'+esc(f.label)+'</option>').join('')+'<option value="__custom">Other field (advanced — type the API key)</option>';
   if(prev&&[...sel.options].some(o=>o.value===prev)) sel.value=prev;
   $('update-card').style.display='block';
+  undoRender();
   $('update-card').scrollIntoView({behavior:'smooth',block:'start'});
   updFieldChanged();
 }
@@ -7618,6 +7572,7 @@ async function runUpdateEngine(uids,spec,dry){
     $('upd-retry-btn').textContent='↩ Retry '+_updFailUids.length+' failed';
     $('upd-retry-btn').style.display='inline-flex';
   }
+  return {okUids,dry};
 }
 async function startUpdate(){
   if(!apiKey()){alert('API key missing.');return;}
@@ -7632,20 +7587,20 @@ async function startUpdate(){
   const action=dry?'DRY RUN — preview '+uids.length+' record(s) (nothing is sent)':'⚠ UPDATE '+uids.length+' record(s): set '+label+' = '+spec.valueLabel+'\n\nThe first record is updated and read back before the rest.';
   if(!confirm(action+(same.length?'\n'+same.length+' already set — skipped.':'')+'\n\nAccount: '+$('s-account').textContent))return;
   _updCtx=spec;
-  await runUpdateEngine(uids,spec,dry);
+  await updRunWithUndo(uids,spec,dry);
 }
 async function proceedUpdateReal(){
   if(!_updDryCtx) return;
   const{uids,spec}=_updDryCtx;_updDryCtx=null;
   if(!confirm('⚠ UPDATE '+uids.length+' record(s): set '+(spec.def?spec.def.label:spec.field)+' = '+spec.valueLabel+'\n\nThe first record is updated and read back before the rest.\n\nAccount: '+$('s-account').textContent))return;
   _updCtx=spec;
-  await runUpdateEngine(uids,spec,false);
+  await updRunWithUndo(uids,spec,false);
 }
 async function retryUpdate(){
   if(!_updFailUids.length||!_updCtx) return;
   if(!confirm('Retry '+_updFailUids.length+' failed record(s)?')) return;
   const uids=[..._updFailUids];_updFailUids=[];
-  await runUpdateEngine(uids,_updCtx,$('upd-dryrun').checked);
+  await updRunWithUndo(uids,_updCtx,$('upd-dryrun').checked);
 }
 function toggleUpdatePause(){
   if(!_updRunning) return;
@@ -10391,6 +10346,40 @@ function onTplImportFile(input){
   }
 }
 
+// ── Template import helpers shared by the spec and JSON import paths ──
+const tiNorm=(s)=>String(s||'').trim().toLowerCase();
+// Account products: uid set + lowercase name → uid (first name wins). Read-only; failures leave it partial.
+async function tiLoadProductIndex(){
+  const uidSet=new Set(),byName={};
+  try{let pg=1;while(pg<=50){const r=await fetch(baseUrl()+'product?page='+pg+'&count=150',{headers:getHdrs()});if(!r.ok)break;const d=await r.json().catch(()=>({}));const recs=extractRecords(d,'product')||[];if(!recs.length)break;recs.forEach(p=>{const u=p.product_uid||p.uid||'';if(u)uidSet.add(u);const n=tiNorm(p.product_name);if(n&&!byName[n])byName[n]=u;});if(recs.length<150)break;pg++;}}catch(e){}
+  return {uidSet,byName};
+}
+// CPQ formulas: uid set + lowercase name → uid (last name wins).
+async function tiLoadFormulaIndex(){
+  const uidSet=new Set(),byName={};
+  try{const r=await fetch(baseUrl()+'invoice_estimate/cpq/formulas?count=500&page=1',{headers:getHdrs()});if(r.ok){const d=await r.json().catch(()=>({}));(extractRecords(d,'formula')||[]).forEach(f=>{const u=f.formula_uid||f.uid||'';if(u)uidSet.add(u);const n=tiNorm(f.formula_name);if(n)byName[n]=u;});}}catch(e){}
+  return {uidSet,byName};
+}
+// Create the template, all its options in one call, then publish it out of draft.
+// Returns the new template uid, the created options (in order) and a line-item URL builder.
+async function tiCreateTemplateShell(rec,newName,opts,tiLog,progBar){
+  tiLog('info','Creating template "'+newName+'"…');
+  const tr=await fetch(baseUrl()+'invoice_estimate/proposal_template',{method:'POST',headers:hdrs(),body:JSON.stringify({proposal_template:{template_name:newName,template_description:rec.template_description||'',template_type:'CPQ'}})});
+  let td;try{td=await tr.json();}catch{td={};}
+  if(!tr.ok) throw new Error('Create template: '+tr.status+' — '+(td.message||td.error||JSON.stringify(td).slice(0,150)));
+  const newTplUid=td.data?.template_uid||td.data?.proposal_template_uid||td.template_uid||td.proposal_template_uid||'';
+  if(!newTplUid) throw new Error('No template UID in response: '+JSON.stringify(td).slice(0,200));
+  tiLog('ok','Template created: '+newTplUid);progBar.style.width='15%';
+  const tplPath=baseUrl()+'invoice_estimate/proposal_template/'+encodeURIComponent(newTplUid);
+  const optPayloads=opts.map((o,i)=>({option_name:o.option_name||('Option '+(i+1)),option_description:o.option_description||'',is_recommended:!!o.is_recommended}));
+  const or_=await fetch(tplPath+'/options?items_type=LINE_ITEMS',{method:'POST',headers:hdrs(),body:JSON.stringify({proposal_options:optPayloads})});
+  let oj;try{oj=await or_.json();}catch{oj={};}
+  const destOptions=Array.isArray(oj?.data)?oj.data:[];
+  try{await fetch(tplPath,{method:'PUT',headers:hdrs(),body:JSON.stringify({proposal_template:{template_name:newName,template_description:rec.template_description||'',template_type:'CPQ',template_uid:newTplUid,is_draft:false}})});}catch{}
+  const liPath=(oUid)=>tplPath+'/options/'+encodeURIComponent(oUid)+'/line_items?items_type=LINE_ITEMS';
+  return {newTplUid,destOptions,liPath};
+}
+
 async function startTplImport(){
   if(!_tplImportData){alert('No template data — upload a file first.');return;}
   if(!apiKey()){alert('Connect to a Zuper account first.');return;}
@@ -10425,13 +10414,13 @@ async function startTplImport(){
       const opts=rec.proposal_options||rec.options||[];
       const newName=(rec.template_name||'Template').toString().trim()||'Template';
       const isHeaderItem=(it)=>((it.type||it.line_item_type||'').toString().toUpperCase()==='HEADER');
-      const norm=(s)=>String(s||'').trim().toLowerCase();
+      const norm=tiNorm;
 
       // Pre-flight: load account products, formulas, and custom fields (by name)
       tiLog('info','Pre-flight: loading account products, formulas, and fields…');
-      const prodByName={},fmlByName={},fieldByName={};
-      try{let pg=1;while(pg<=50){const r=await fetch(baseUrl()+'product?page='+pg+'&count=150',{headers:getHdrs()});if(!r.ok)break;const d=await r.json().catch(()=>({}));const recs=extractRecords(d,'product')||[];if(!recs.length)break;recs.forEach(p=>{const n=norm(p.product_name);if(n&&!prodByName[n])prodByName[n]=p.product_uid||p.uid||'';});if(recs.length<150)break;pg++;}}catch(e){}
-      try{const r=await fetch(baseUrl()+'invoice_estimate/cpq/formulas?count=500&page=1',{headers:getHdrs()});if(r.ok){const d=await r.json().catch(()=>({}));(extractRecords(d,'formula')||[]).forEach(f=>{const n=norm(f.formula_name);if(n)fmlByName[n]=f.formula_uid||f.uid||'';});}}catch(e){}
+      const {byName:prodByName}=await tiLoadProductIndex();
+      const {byName:fmlByName}=await tiLoadFormulaIndex();
+      const fieldByName={};
       try{const r=await fetch(baseUrl()+'settings/custom_fields?module_name=JOB',{headers:getHdrs()});if(r.ok){const d=await r.json().catch(()=>({}));(extractRecords(d,'custom_fields')||[]).forEach(f=>{const n=norm(f.field_name);if(n)fieldByName[n]=f.custom_field_uid||f.field_uid||f._id||'';});}}catch(e){}
       tiLog('ok','Loaded '+Object.keys(prodByName).length+' product(s), '+Object.keys(fmlByName).length+' formula(s), '+Object.keys(fieldByName).length+' custom field(s)');
 
@@ -10476,19 +10465,7 @@ async function startTplImport(){
       }
 
       // Create — staged wrapped shapes, resolved UIDs
-      tiLog('info','Creating template "'+newName+'"…');
-      const tr=await fetch(baseUrl()+'invoice_estimate/proposal_template',{method:'POST',headers:hdrs(),body:JSON.stringify({proposal_template:{template_name:newName,template_description:rec.template_description||'',template_type:'CPQ'}})});
-      let td;try{td=await tr.json();}catch{td={};}
-      if(!tr.ok) throw new Error('Create template: '+tr.status+' — '+(td.message||td.error||JSON.stringify(td).slice(0,150)));
-      const newTplUid=td.data?.template_uid||td.data?.proposal_template_uid||td.template_uid||td.proposal_template_uid||'';
-      if(!newTplUid) throw new Error('No template UID returned: '+JSON.stringify(td).slice(0,200));
-      tiLog('ok','Template created: '+newTplUid);progBar.style.width='15%';
-      const optPayloads=opts.map((o,i)=>({option_name:o.option_name||('Option '+(i+1)),option_description:o.option_description||'',is_recommended:!!o.is_recommended}));
-      const or_=await fetch(baseUrl()+'invoice_estimate/proposal_template/'+encodeURIComponent(newTplUid)+'/options?items_type=LINE_ITEMS',{method:'POST',headers:hdrs(),body:JSON.stringify({proposal_options:optPayloads})});
-      let oj;try{oj=await or_.json();}catch{oj={};}
-      const destOptions=Array.isArray(oj?.data)?oj.data:[];
-      try{await fetch(baseUrl()+'invoice_estimate/proposal_template/'+encodeURIComponent(newTplUid),{method:'PUT',headers:hdrs(),body:JSON.stringify({proposal_template:{template_name:newName,template_description:rec.template_description||'',template_type:'CPQ',template_uid:newTplUid,is_draft:false}})});}catch{}
-      const liPath=(oUid)=>baseUrl()+'invoice_estimate/proposal_template/'+encodeURIComponent(newTplUid)+'/options/'+encodeURIComponent(oUid)+'/line_items?items_type=LINE_ITEMS';
+      const {newTplUid,destOptions,liPath}=await tiCreateTemplateShell(rec,newName,opts,tiLog,progBar);
       let liOk=0,liFail=0,ruleOk=0,ruleDropped=0;
       for(let i=0;i<opts.length;i++){
         const opt=opts[i];const destOpt=destOptions[i]||destOptions.find(d=>(d.option_name||'')===(opt.option_name||''));const optUid=destOpt&&(destOpt.option_uid||destOpt.proposal_option_uid);
@@ -10540,11 +10517,10 @@ async function startTplImport(){
       const opts=rec.proposal_options||rec._opts||[];
       const newName=(rec.template_name||rec._tpl_name||'Template');
       const isHeaderItem=(it)=>((it.line_item_type||it.type||'').toString().toUpperCase()==='HEADER');
-      const norm=(s)=>String(s||'').trim().toLowerCase();
+      const norm=tiNorm;
       tiLog('info','Validating against account (products, formulas)…');
-      const prodUidSet=new Set(),prodByName={},fmlUidSet=new Set(),fmlByName={};
-      try{let pg=1;while(pg<=50){const r=await fetch(baseUrl()+'product?page='+pg+'&count=150',{headers:getHdrs()});if(!r.ok)break;const d=await r.json().catch(()=>({}));const recs=extractRecords(d,'product')||[];if(!recs.length)break;recs.forEach(p=>{const u=p.product_uid||p.uid||'';if(u)prodUidSet.add(u);const n=norm(p.product_name);if(n&&!prodByName[n])prodByName[n]=u;});if(recs.length<150)break;pg++;}}catch(e){}
-      try{const r=await fetch(baseUrl()+'invoice_estimate/cpq/formulas?count=500&page=1',{headers:getHdrs()});if(r.ok){const d=await r.json().catch(()=>({}));(extractRecords(d,'formula')||[]).forEach(f=>{const u=f.formula_uid||f.uid||'';if(u)fmlUidSet.add(u);const n=norm(f.formula_name);if(n)fmlByName[n]=u;});}}catch(e){}
+      const {uidSet:prodUidSet,byName:prodByName}=await tiLoadProductIndex();
+      const {uidSet:fmlUidSet,byName:fmlByName}=await tiLoadFormulaIndex();
       tiLog('ok','Account has '+prodUidSet.size+' product(s), '+fmlUidSet.size+' formula(s)');
       const resolveProd=(it)=>{ if(it.product&&prodUidSet.has(it.product))return it.product; const n=norm(it.product_name); if(n&&prodByName[n])return prodByName[n]; return ''; };
       const resolveFml=(it)=>{ if(it.formula&&fmlUidSet.has(it.formula))return it.formula; const n=norm(it.formula_name); if(n&&fmlByName[n])return fmlByName[n]; return ''; };
@@ -10586,19 +10562,7 @@ async function startTplImport(){
         msg.style.display='block';{const pb=$('ti-proceed-btn');if(pb)pb.style.display='inline-flex';}{const eb=$('ti-errlog-btn');if(eb&&_tiErrorLog.length)eb.style.display='inline-flex';} return;
       }
       // Create (staged wrapped, resolved UIDs)
-      tiLog('info','Creating template "'+newName+'"…');
-      const tr=await fetch(baseUrl()+'invoice_estimate/proposal_template',{method:'POST',headers:hdrs(),body:JSON.stringify({proposal_template:{template_name:newName,template_description:rec.template_description||'',template_type:'CPQ'}})});
-      let td;try{td=await tr.json();}catch{td={};}
-      if(!tr.ok) throw new Error('Create template: '+tr.status+' — '+(td.message||td.error||JSON.stringify(td).slice(0,150)));
-      const newTplUid=td.data?.template_uid||td.data?.proposal_template_uid||td.template_uid||td.proposal_template_uid||'';
-      if(!newTplUid) throw new Error('No template UID in response: '+JSON.stringify(td).slice(0,200));
-      tiLog('ok','Template created: '+newTplUid);progBar.style.width='15%';
-      const optPayloads=opts.map((o,i)=>({option_name:o.option_name||('Option '+(i+1)),option_description:o.option_description||'',is_recommended:!!o.is_recommended}));
-      const or_=await fetch(baseUrl()+'invoice_estimate/proposal_template/'+encodeURIComponent(newTplUid)+'/options?items_type=LINE_ITEMS',{method:'POST',headers:hdrs(),body:JSON.stringify({proposal_options:optPayloads})});
-      let oj;try{oj=await or_.json();}catch{oj={};}
-      const destOptions=Array.isArray(oj?.data)?oj.data:[];
-      try{await fetch(baseUrl()+'invoice_estimate/proposal_template/'+encodeURIComponent(newTplUid),{method:'PUT',headers:hdrs(),body:JSON.stringify({proposal_template:{template_name:newName,template_description:rec.template_description||'',template_type:'CPQ',template_uid:newTplUid,is_draft:false}})});}catch{}
-      const liPath=(oUid)=>baseUrl()+'invoice_estimate/proposal_template/'+encodeURIComponent(newTplUid)+'/options/'+encodeURIComponent(oUid)+'/line_items?items_type=LINE_ITEMS';
+      const {newTplUid,destOptions,liPath}=await tiCreateTemplateShell(rec,newName,opts,tiLog,progBar);
       let liOk=0,liFail=0,ruleOk=0,ruleDropped=0;
       for(let i=0;i<opts.length;i++){
         const opt=opts[i];const destOpt=destOptions[i]||destOptions.find(d=>(d.option_name||'')===(opt.option_name||''));const optUid=destOpt&&(destOpt.option_uid||destOpt.proposal_option_uid);
@@ -10647,6 +10611,7 @@ async function startTplImport(){
       return;
     }
 
+    // Only Excel files reach this point — the spec and JSON paths above always return.
     // ── Excel only: resolve product + formula + category catalogs (safe read-only, runs for dry run too) ──
     const prodMap={},fmlMap={};
     let categoryMap=new Map(),sectionCatMap=new Map(),manualCategoryUid=null;
@@ -10711,7 +10676,7 @@ async function startTplImport(){
     }
 
     if(dry){
-      tiLog('info','[Dry Run] Would create: "'+finalName+'"'+(isExcel?' (from Excel)':' (from JSON)'));
+      tiLog('info','[Dry Run] Would create: "'+finalName+'" (from Excel)');
       tiLog('info','POST '+baseUrl()+'invoice_estimate/proposal_template');
       let willCreateProd=0,willReuseProd=0;
       opts0.forEach((o,i)=>{
@@ -10729,75 +10694,6 @@ async function startTplImport(){
       progBar.style.width='100%';progLbl.textContent='✓ Dry run complete — no changes made';
       msg.className='msg msg-ok';msg.textContent='✓ Dry run passed. Click "Import for real →" below to create it.';msg.style.display='block';
       {const pb=$('ti-proceed-btn');if(pb)pb.style.display='inline-flex';}
-    } else if(!isExcel){
-      // ── JSON restore (same account): keep original product/formula/checklist UIDs,
-      // recreate sections (remap uids), preserve conditional rules + conditions.
-      // Uses the proven wrapped payload shapes. ──
-      const rec=_tplImportData;
-      const opts=rec.proposal_options||rec._opts||[];
-      const newName=(rec.template_name||rec._tpl_name||'Template');
-      const isHeaderItem=(it)=>((it.line_item_type||it.type||'').toString().toUpperCase()==='HEADER');
-      tiLog('info','Restoring template "'+newName+'"…');
-      const tr=await fetch(baseUrl()+'invoice_estimate/proposal_template',{method:'POST',headers:hdrs(),body:JSON.stringify({proposal_template:{template_name:newName,template_description:rec.template_description||'',template_type:'CPQ'}})});
-      let td;try{td=await tr.json();}catch{td={};}
-      if(!tr.ok) throw new Error('Create template: '+tr.status+' — '+(td.message||td.error||JSON.stringify(td).slice(0,150)));
-      const newTplUid=td.data?.template_uid||td.data?.proposal_template_uid||td.template_uid||td.proposal_template_uid||'';
-      if(!newTplUid) throw new Error('No template UID in response: '+JSON.stringify(td).slice(0,200));
-      tiLog('ok','Template created: '+newTplUid);
-      progBar.style.width='15%';
-      // Create all options in one call
-      const optPayloads=opts.map((o,i)=>({option_name:o.option_name||('Option '+(i+1)),option_description:o.option_description||'',is_recommended:!!o.is_recommended}));
-      const or_=await fetch(baseUrl()+'invoice_estimate/proposal_template/'+encodeURIComponent(newTplUid)+'/options?items_type=LINE_ITEMS',{method:'POST',headers:hdrs(),body:JSON.stringify({proposal_options:optPayloads})});
-      let oj;try{oj=await or_.json();}catch{oj={};}
-      const destOptions=Array.isArray(oj?.data)?oj.data:[];
-      // Publish out of draft
-      try{await fetch(baseUrl()+'invoice_estimate/proposal_template/'+encodeURIComponent(newTplUid),{method:'PUT',headers:hdrs(),body:JSON.stringify({proposal_template:{template_name:newName,template_description:rec.template_description||'',template_type:'CPQ',template_uid:newTplUid,is_draft:false}})});}catch{}
-      const liPath=(oUid)=>baseUrl()+'invoice_estimate/proposal_template/'+encodeURIComponent(newTplUid)+'/options/'+encodeURIComponent(oUid)+'/line_items?items_type=LINE_ITEMS';
-      let liOk=0,liFail=0,ruleOk=0,ruleDropped=0;
-      for(let i=0;i<opts.length;i++){
-        const opt=opts[i];
-        const destOpt=destOptions[i]||destOptions.find(d=>(d.option_name||'')===(opt.option_name||''));
-        const optUid=destOpt&&(destOpt.option_uid||destOpt.proposal_option_uid);
-        if(!optUid){tiLog('err','Option "'+(opt.option_name||(i+1))+'" not created');continue;}
-        tiLog('info','Option '+(i+1)+'/'+opts.length+': "'+(opt.option_name||('Option '+(i+1)))+'"');
-        const items=opt.line_items||opt.items||opt.proposal_line_items||[];
-        const sectionMap={}; // old header uid -> new section uid
-        for(const item of items){
-          try{
-            if(isHeaderItem(item)){
-              const body={line_item:{type:'HEADER',line_item_type:'HEADER',product_name:item.product_name||'',section_type:item.section_type||'EXPANDED',show_section_total:!!item.show_section_total,show_child_prices:item.show_child_prices!==false}};
-              const sr=await fetch(liPath(optUid),{method:'POST',headers:hdrs(),body:JSON.stringify(body)});
-              if(sr.ok){let sd;try{sd=await sr.json();}catch{sd={};}const s=Array.isArray(sd?.data)?sd.data[0]:sd?.data;const su=s?.section_uid||s?.line_item_uid||s?.uid||'';const oldKey=item.line_item_uid||item.section_uid||'';if(su&&oldKey)sectionMap[oldKey]=su;liOk++;}else liFail++;
-              continue;
-            }
-            const _useF=!!item.formula&&String(item.quantity_type||'').toUpperCase()==='FORMULA';
-            const li={type:'ITEM',line_item_type:'ITEM',product_name:item.product_name||'',product_type:item.product_type||'',quantity:item.quantity||1,quantity_type:_useF?'FORMULA':'FIXED'};
-            if(item.product) li.product=item.product;         // original product UID (still valid)
-            if(_useF) li.formula=item.formula;                 // original formula UID (still valid)
-            const newSec=item.section_uid?sectionMap[item.section_uid]:'';
-            if(newSec){li.section_uid=newSec;li.section_name=item.section_name||'';}
-            const hasRules=item.rules&&typeof item.rules==='object'&&Object.keys(item.rules).length;
-            const hasConds=Array.isArray(item.conditions)&&item.conditions.length;
-            if(hasRules) li.rules=item.rules;
-            if(hasConds) li.conditions=item.conditions;
-            let lr=await fetch(liPath(optUid),{method:'POST',headers:hdrs(),body:JSON.stringify({line_item:li})});
-            if(!lr.ok&&(hasRules||hasConds)){
-              const li2={...li};delete li2.rules;delete li2.conditions;
-              lr=await fetch(liPath(optUid),{method:'POST',headers:hdrs(),body:JSON.stringify({line_item:li2})});
-              if(lr.ok){ruleDropped++;}
-            } else if(lr.ok&&(hasRules||hasConds)) ruleOk++;
-            if(lr.ok) liOk++; else {liFail++; if(liFail<=4){let ed='';try{ed=await lr.text();}catch{}tiLog('warn','Line item "'+(item.product_name||'?')+'" failed: '+lr.status+' '+ed.slice(0,120));}}
-          }catch(e){liFail++;}
-          await new Promise(r=>setTimeout(r,45));
-        }
-        progBar.style.width=(15+70*(i+1)/(opts.length||1)).toFixed(1)+'%';
-      }
-      progBar.style.width='100%';progLbl.textContent='✓ Restore complete';
-      const summ=liOk+' line item(s) restored'+(liFail?', '+liFail+' failed':'')+(ruleOk?', '+ruleOk+' with conditional rules':'')+(ruleDropped?', '+ruleDropped+' created without rules (API rejected them)':'');
-      tiLog('ok',summ);
-      msg.className='msg msg-ok';
-      msg.innerHTML='✓ Template "<strong>'+esc(newName)+'</strong>" restored. <a href="javascript:void(0)" onclick="doFetch();hideTplImportCard()">Refresh list →</a>';
-      msg.style.display='block';
     } else {
       // ── Step 1: Create template ─────────────────────────────────────────────
       const rec=_tplImportData;
@@ -10813,10 +10709,10 @@ async function startTplImport(){
       const newTplUid=tplData.data?.proposal_template_uid||tplData.data?.template_uid||tplData.proposal_template_uid||tplData.template_uid||'';
       if(!newTplUid) throw new Error('No template UID in response: '+JSON.stringify(tplData).slice(0,200));
       tiLog('ok','Template created: '+newTplUid);
-      progBar.style.width=(isExcel?'30%':'10%');progLbl.textContent='Template created…';
+      progBar.style.width='30%';progLbl.textContent='Template created…';
       // ── Steps 2+: Create each option then add its line items ─────────────
-      const optStep=(isExcel?70:80)/(opts.length||1);
-      const startPct=isExcel?30:10;
+      const optStep=70/(opts.length||1);
+      const startPct=30;
       for(let i=0;i<opts.length;i++){
         const opt=opts[i];
         const optName=opt.option_name||('Option '+(i+1));
@@ -10828,8 +10724,8 @@ async function startTplImport(){
         const newOptUid=optData.data?.option_uid||optData.data?.proposal_option_uid||optData.option_uid||optData.proposal_option_uid||'';
         if(!newOptUid){tiLog('err','No option UID returned for "'+optName+'": '+JSON.stringify(optData).slice(0,100));progBar.style.width=(startPct+optStep*(i+1)).toFixed(1)+'%';continue;}
         tiLog('ok','Option "'+optName+'" created: '+newOptUid);
-        // Build line items — Excel: convert _raw_items (creating missing products as needed); JSON: strip server fields
-        const rawItems=isExcel?(opt._raw_items||[]):(opt.line_items||opt.items||opt.proposal_line_items||[]);
+        // Build line items — convert _raw_items (creating missing products as needed)
+        const rawItems=opt._raw_items||[];
         if(rawItems.length){
           let cleanItems;
           if(isExcel){
@@ -10867,8 +10763,6 @@ async function startTplImport(){
               const useFormula=!!fUid&&String(item.quantity_type||'').toUpperCase()==='FORMULA';
               cleanItems.push({line_item_type:'ITEM',product_uid:pUid,product_name:item.product_name||'',product_type:item.product_type||'',unit_price:item.price||0,quantity:1,quantity_type:useFormula?'FORMULA':'FIXED',formula_uid:useFormula?fUid:'',uom:item.uom||''});
             }
-          } else {
-            cleanItems=rawItems.map(item=>{const c={...item};delete c.line_item_uid;delete c.created_at;delete c.updated_at;delete c.proposal_template_uid;delete c.option_uid;delete c.section_uid;return c;});
           }
           tiLog('info','Adding '+cleanItems.length+' line items to "'+optName+'"…');
           const liRes=await fetch(baseUrl()+'invoice_estimate/proposal_template/'+encodeURIComponent(newTplUid)+'/options/'+encodeURIComponent(newOptUid)+'/line_items?items_type=LINE_ITEMS',{method:'POST',headers:hdrs(),body:JSON.stringify({line_items:cleanItems})});
@@ -12976,7 +12870,6 @@ body:has(#zk-modal.open) .back-link{display:none!important}
 .zk-card h4{margin:0 0 6px;font-size:.86rem}
 .zk-in{padding:6px 9px;border:1px solid var(--border-inp);border-radius:7px;background:var(--inp-bg);color:var(--text);font-size:.8rem}
 .zk-lab{display:flex;flex-direction:column;gap:3px;font-size:.72rem;color:var(--text-sub);font-weight:600}
-.zk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
 .zk-frame{width:100%;height:520px;border:1px solid var(--border);border-radius:8px;background:#e5e7eb}
 .zk-log{font:12px ui-monospace,Consolas,monospace;max-height:260px;overflow:auto;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px;white-space:pre-wrap}
 .zk-sw{display:inline-block;width:16px;height:16px;border-radius:4px;border:1px solid rgba(0,0,0,.15);vertical-align:middle}
@@ -13032,7 +12925,6 @@ body:has(#zk-modal.open) .back-link{display:none!important}
 const ZK_STORE='https://oneubjctfcrdhebqmzhc.supabase.co/functions/v1/zdm-store';
 const ZK={page:'tpl',tpls:null,sel:new Set(),samples:{},busy:false,dest:null};
 const zkCur=()=>({base:baseUrl(),key:apiKey()});
-const zkSleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 async function zkReq(ctx,method,path,body){
   ctx=ctx||zkCur();
@@ -13729,7 +13621,7 @@ async function zkShowInTable(i){
   const c=ZK.score[i],uids=new Set(c.items.map(x=>String(x.uid)));
   $('zk-modal').classList.remove('open');
   $('module').value=c.mod;onModuleChange();
-  await doFetch();
+  _foBypass=true;try{await doFetch();}finally{_foBypass=false;}
   if(uidField){filtRecs=allRecs.filter(r=>uids.has(String(r[uidField])));renderTable();showMsg('fetch-msg','Showing '+filtRecs.length+' record(s) from “'+c.title+'”. Clear the search to see all.','info');}
 }
 
@@ -14423,6 +14315,434 @@ async function jtBlockSaveSel(id){
   const name=(prompt('Name this block (e.g. Warranty terms):')||'').trim();if(!name) return;
   try{await zkStore('blocks.save',{name,html,updated_by:zkWho()});ZK.blocks=null;jtMsg('✓ Saved “'+name+'” as a reusable block.','ok');jtRenderInspector();}
   catch(e){jtRefuse(e.message);}
+}
+</script>
+<script>
+'use strict';
+// ════════════════════════════════════════════════════════════════════════
+//  SAFETY & SCALE PACK (2026-11-20)
+//   1. Bulk Update undo   — before-values saved per real run; revert in one click
+//   2. Usage check        — scan related records before a bulk delete
+//   3. Fetch options      — newest first / created since / stop after N
+//   4. Orphan finder      — Toolkit page listing records nothing points at
+//   5. Preview CSVs       — exact before→after / to-be-deleted lists for sign-off
+//  Rule shared with the "In CPQ" column: only a positive is ever asserted.
+//  "Not referenced" is shown only when every source was read completely and
+//  actually carries the reference field; anything less is "can't tell".
+// ════════════════════════════════════════════════════════════════════════
+
+const zfToday=()=>new Date().toISOString().slice(0,10);
+const zfCsvDl=(rows,name)=>zkDl(zkCsv(rows),name,'text/csv');
+const zfVal=v=>v==null?'':(typeof v==='object'?JSON.stringify(v):String(v));
+
+// ── Shared: scan a module and index the references it carries ───────────
+const ZF_SCAN_PAGES=140;           // 140 × 150 = 21,000 records per source module
+const ZF_SCAN_TTL=10*60*1000;
+const _zfScanCache=new Map();
+// Read every record of a module. complete=false when the page cap was hit or the read failed.
+async function zfScan(mk,opt){
+  opt=opt||{};
+  const key=baseUrl()+'|'+mk;
+  const hit=_zfScanCache.get(key);
+  if(hit&&!opt.fresh&&Date.now()-hit.at<ZF_SCAN_TTL) return hit.res;
+  let raw=0,res;
+  try{
+    const recs=await zkFetchModule(mk,{maxPages:ZF_SCAN_PAGES,onProgress:n=>{raw=n;if(opt.onProgress)opt.onProgress(n);}});
+    res={recs,complete:raw<ZF_SCAN_PAGES*150,error:''};
+  }catch(e){res={recs:[],complete:false,error:e.message||String(e)};}
+  if(!res.error) _zfScanCache.set(key,{at:Date.now(),res});
+  return res;
+}
+// Collect every value found under a key matching `probe` (at any depth).
+// refs: value → number of records referencing it.
+// probeRecs: records that carry an ID under that key (a key ending in uid/_id/id, or a
+// UUID/ObjectId-shaped value). A record holding only a customer's NAME doesn't count —
+// otherwise a list without ids would look "complete" and prove false negatives.
+const ZF_IDKEY=/(uid|_id|^id)$/i,ZF_IDVAL=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$|^[0-9a-f]{24}$/i;
+function zfRefIndex(recs,probe){
+  const refs=new Map();let probeRecs=0;
+  const walk=(v,key,under,d,st)=>{
+    if(v==null||d>7) return;
+    if(typeof v==='string'||typeof v==='number'){
+      if(under){const s=String(v);if(s){st.found.add(s);if(ZF_IDKEY.test(key)||ZF_IDVAL.test(s))st.id=true;}}
+      return;
+    }
+    if(Array.isArray(v)){for(const x of v)walk(x,key,under,d+1,st);return;}
+    if(typeof v==='object') for(const k in v) walk(v[k],k,under||probe.test(k),d+1,st);
+  };
+  for(const r of recs){
+    const st={found:new Set(),id:false};walk(r,'',false,0,st);
+    if(st.id) probeRecs++;
+    for(const s of st.found) refs.set(s,(refs.get(s)||0)+1);
+  }
+  return {refs,probeRecs};
+}
+// A source can prove a negative only if it was read completely and either is empty or carries the field.
+const zfReliable=(scan,idx)=>scan.complete&&!scan.error&&(!scan.recs.length||idx.probeRecs>0);
+function zfSourceNote(label,scan,idx){
+  if(scan.error) return label+': could not be read ('+scan.error+')';
+  if(!scan.complete) return label+': stopped at '+scan.recs.length.toLocaleString()+' records (cap) — incomplete';
+  if(scan.recs.length&&!idx.probeRecs) return label+': the list data has no reference field — can’t tell';
+  return label+': '+scan.recs.length.toLocaleString()+' scanned ✓';
+}
+
+// ── 2. Usage check before delete ────────────────────────────────────────
+const USAGE_REL={
+  customers:       {probe:/customer/i,          sources:['jobs','estimate','invoice','property']},
+  property:        {probe:/propert/i,           sources:['jobs','estimate','invoice']},
+  assets:          {probe:/asset/i,             sources:['jobs']},
+  job_category:    {probe:/categor/i,           sources:['jobs']},
+  job_status:      {probe:/status/i,            sources:['jobs']},
+  product_category:{probe:/categor/i,           sources:['product']},
+  user:            {probe:/assign|user|technician/i, sources:['jobs']},
+};
+let _usage=null,_usageRunning=false,_usageStop=false;
+function usageReset(){_usage=null;const o=$('usage-out');if(o){o.style.display='none';o.innerHTML='';}}
+function usageSyncUi(){
+  const b=$('usage-btn'),h=$('usage-hint');if(!b) return;
+  const rel=USAGE_REL[modKey()];
+  b.style.display=rel?'inline-flex':'none';
+  if(h) h.textContent=rel?'Looks for references in '+rel.sources.map(s=>(MODULES[s]||{}).label||s).join(', ')+'.':(modKey()==='product'?'Parts & Services: use the “In CPQ” column to see what is in use.':'');
+}
+async function usageCheck(fresh){
+  const mk=modKey(),rel=USAGE_REL[mk];
+  if(!rel) return;
+  if(_usageRunning){_usageStop=true;return;}
+  if(!selUids.size){alert('Select records first.');return;}
+  const b=$('usage-btn'),out=$('usage-out');
+  _usageRunning=true;_usageStop=false;b.textContent='✕ Stop check';
+  out.style.display='block';
+  const sel=[...selUids],srcRes=[];
+  try{
+    for(const s of rel.sources){
+      if(_usageStop) break;
+      const label=(MODULES[s]||{}).label||s;
+      out.innerHTML='<div class="msg msg-info">🔗 Reading '+esc(label)+'…</div>';
+      const scan=await zfScan(s,{fresh,onProgress:n=>{out.innerHTML='<div class="msg msg-info">🔗 Reading '+esc(label)+'… '+n.toLocaleString()+'</div>';}});
+      const idx=zfRefIndex(scan.recs,rel.probe);
+      srcRes.push({s,label,scan,idx,reliable:zfReliable(scan,idx)});
+    }
+  }finally{_usageRunning=false;b.textContent='🔗 Check usage';}
+  if(_usageStop){out.innerHTML='<div class="msg msg-warn">Usage check stopped — nothing was concluded.</div>';return;}
+  const allReliable=srcRes.length===rel.sources.length&&srcRes.every(x=>x.reliable);
+  const map=new Map();
+  for(const uid of sel){
+    const by=srcRes.map(x=>({label:x.label,n:x.idx.refs.get(uid)||0})).filter(x=>x.n);
+    map.set(uid,{status:by.length?'used':(allReliable?'free':'unknown'),by});
+  }
+  _usage={mk,map,notes:srcRes.map(x=>zfSourceNote(x.label,x.scan,x.idx)),at:Date.now()};
+  usageRender();
+}
+function usageRender(){
+  const out=$('usage-out');if(!out||!_usage||_usage.mk!==modKey()) return;
+  const recs=new Map(allRecs.map(r=>[String(r[uidField]||''),r]));
+  const rows=[...selUids].map(uid=>({uid,u:_usage.map.get(uid)}));
+  const cnt={used:0,free:0,unknown:0,unchecked:0};
+  rows.forEach(r=>{cnt[r.u?r.u.status:'unchecked']++;});
+  const used=rows.filter(r=>r.u&&r.u.status==='used');
+  out.innerHTML='<div class="zk-card" style="padding:12px 14px;border:1px solid var(--border);border-radius:8px">'+
+    '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:6px">'+
+      '<span class="zk-pill err">In use: '+cnt.used+'</span><span class="zk-pill ok">Not referenced: '+cnt.free+'</span><span class="zk-pill warn">Can’t tell: '+cnt.unknown+'</span>'+
+      (cnt.unchecked?'<span class="jt-note">'+cnt.unchecked+' selected after the check — run it again</span>':'')+'</div>'+
+    '<div class="jt-note" style="margin-bottom:8px">'+_usage.notes.map(esc).join(' · ')+'</div>'+
+    (used.length?'<div style="max-height:200px;overflow:auto;margin-bottom:8px"><table class="zk-tbl" style="width:100%;font-size:.8rem"><thead><tr><th style="text-align:left">Record</th><th style="text-align:left">Referenced by</th></tr></thead><tbody>'+
+      used.slice(0,200).map(r=>'<tr><td>'+esc(recs.get(r.uid)?_histName(recs.get(r.uid)):r.uid)+'</td><td>'+esc(r.u.by.map(b=>b.label+' ×'+b.n).join(', '))+'</td></tr>').join('')+
+      (used.length>200?'<tr><td colspan="2" class="jt-note">…and '+(used.length-200)+' more</td></tr>':'')+'</tbody></table></div>':'')+
+    '<div class="btn-row" style="gap:6px">'+
+      (cnt.used?'<button class="btn btn-o" onclick="usageDeselect(false)">Deselect in-use ('+cnt.used+')</button>':'')+
+      (cnt.used+cnt.unknown?'<button class="btn btn-o" onclick="usageDeselect(true)">Keep only “not referenced” ('+cnt.free+')</button>':'')+
+      '<button class="btn btn-o" onclick="usageCsv()">⬇ Usage CSV</button>'+
+      '<button class="btn btn-g" onclick="usageCheck(true)" title="Ignore the 10-minute cache and read every source again">↻ Rescan</button></div>'+
+    (cnt.unknown?'<div class="jt-note" style="margin-top:6px">“Can’t tell” means a source was capped, failed, or its list data doesn’t include the reference, so “unused” could not be proven.</div>':'')+
+  '</div>';
+}
+function usageDeselect(unknownToo){
+  if(!_usage) return;
+  let n=0;
+  for(const uid of [...selUids]){const u=_usage.map.get(uid);if(u&&(u.status==='used'||(unknownToo&&u.status==='unknown'))){selUids.delete(uid);n++;}}
+  _selectAllMode=false;hideSellAllBanner();renderRows();updSel();usageRender();
+  showMsg('fetch-msg','Deselected '+n+' record(s) based on the usage check. '+selUids.size+' still selected.','info');
+}
+function usageCsv(){
+  if(!_usage) return;
+  const recs=new Map(allRecs.map(r=>[String(r[uidField]||''),r]));
+  const lbl={used:'in use',free:'not referenced',unknown:'can\'t tell'};
+  zfCsvDl([['uid','record','usage','referenced_by']].concat([...selUids].map(uid=>{const u=_usage.map.get(uid);return [uid,recs.get(uid)?_histName(recs.get(uid)):'',u?lbl[u.status]:'not checked',u?u.by.map(b=>b.label+' x'+b.n).join('; '):''];})),'zdm-usage-'+modKey()+'-'+zfToday()+'.csv');
+}
+
+// ── 5. Preview CSVs ─────────────────────────────────────────────────────
+function delPreviewCsv(){
+  if(!selUids.size){alert('Select records first.');return;}
+  const cols=visibleCols();
+  const lbl={used:'in use',free:'not referenced',unknown:'can\'t tell'};
+  const hasUsage=_usage&&_usage.mk===modKey();
+  const head=['uid'].concat(cols.map(c=>c.h)).concat(hasUsage?['usage','referenced_by']:[]).concat(['action']);
+  const action=deactivateOnlyMode()?'deactivate':'delete';
+  const rows=allRecs.filter(r=>selUids.has(String(r[uidField]||''))).map(r=>{
+    const uid=String(r[uidField]||'');
+    const base=[uid].concat(cols.map(c=>c.f==='_cpq'?(r._cpqUsed?'yes':(r._cpqUsed===false?'no':'?')):zfVal(getF(r,c.f))));
+    if(hasUsage){const u=_usage.map.get(uid);base.push(u?lbl[u.status]:'not checked',u?u.by.map(b=>b.label+' x'+b.n).join('; '):'');}
+    base.push(action);return base;
+  });
+  zfCsvDl([head].concat(rows),'zdm-delete-preview-'+modKey()+'-'+zfToday()+'.csv');
+}
+function updPreviewCsv(){
+  const spec=updSpec();
+  if(spec.error){alert(spec.error);return;}
+  const {change,same}=updPlan(spec);
+  const label=spec.def?spec.def.label:spec.field;
+  const row=(c,action)=>[c.uid,c.rec?_histName(c.rec):'',label,updDisplay(spec.def,c.cur),spec.valueLabel,action];
+  zfCsvDl([['uid','record','field','current','new','action']]
+    .concat(change.map(c=>row(c,c.cur===undefined?'will write (current value not in list data)':'will change')))
+    .concat(same.map(c=>row(c,'skip — already set'))),'zdm-update-preview-'+modKey()+'-'+zfToday()+'.csv');
+}
+
+// ── 1. Bulk Update undo ─────────────────────────────────────────────────
+const UNDO_KEY='zdm_upd_undo';
+let _undoRuns=null;
+const undoAcct=()=>baseUrl()+'|'+String(apiKey()||'').slice(-6);
+function undoLoad(){
+  if(_undoRuns) return _undoRuns;
+  try{_undoRuns=JSON.parse(localStorage.getItem(UNDO_KEY)||'[]');}catch(e){_undoRuns=[];}
+  if(!Array.isArray(_undoRuns)) _undoRuns=[];
+  return _undoRuns;
+}
+function undoPersist(){
+  _undoRuns=undoLoad().slice(0,10);
+  try{localStorage.setItem(UNDO_KEY,JSON.stringify(_undoRuns));}
+  catch(e){try{localStorage.setItem(UNDO_KEY,JSON.stringify(_undoRuns.slice(0,2)));}catch(_){}}
+}
+// Wraps the update engine: remembers each record's value before a real run so it can be put back.
+async function updRunWithUndo(uids,spec,dry){
+  const prev=new Map();
+  if(!dry){
+    const byUid=new Map(allRecs.map(r=>[String(r[uidField]||''),r]));
+    for(const u of uids){const r=byUid.get(u);prev.set(u,{v:r?updCurrent(spec.def,r,spec.field):undefined,name:r?_histName(r):u});}
+  }
+  const res=await runUpdateEngine(uids,spec,dry);
+  if(!dry&&res&&res.okUids.length){
+    const entries=[],unknown=[];
+    for(const u of res.okUids){const p=prev.get(u)||{};if(p.v===undefined)unknown.push(u);else entries.push({uid:u,name:p.name,prev:p.v});}
+    undoLoad().unshift({id:Date.now().toString(36),at:new Date().toISOString(),acct:undoAcct(),mk:modKey(),modLabel:modCfg().label,
+      field:spec.field,defKey:spec.def?spec.def.key:null,label:spec.def?spec.def.label:spec.field,value:spec.value,valueLabel:spec.valueLabel,
+      entries,unknown,reverted:0,state:'done'});
+    undoPersist();
+  }
+  undoRender();
+  return res;
+}
+function undoRender(){
+  const el=$('upd-undo');if(!el) return;
+  const runs=undoLoad().filter(r=>r.acct===undoAcct()).slice(0,5);
+  if(!runs.length){el.innerHTML='';return;}
+  const st={done:'',partial:'<span class="zk-pill warn">partly reverted</span>',reverted:'<span class="zk-pill ok">reverted</span>'};
+  el.innerHTML='<div class="field-lbl" style="margin-bottom:6px">↩ Recent updates on this account <span style="font-weight:400;color:var(--text-sub)">(saved in this browser — the last 10 runs)</span></div>'+
+    runs.map(r=>{
+      const can=r.state!=='reverted'&&r.entries.length;
+      const here=r.mk===modKey();
+      return '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:7px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:6px;font-size:.8rem">'+
+        '<span class="jt-note">'+esc(new Date(r.at).toLocaleString())+'</span><b>'+esc(r.modLabel)+'</b><span>'+esc(r.label)+' → <b>'+esc(r.valueLabel)+'</b></span>'+
+        '<span class="jt-note">'+r.entries.length+' revertable'+(r.unknown.length?' · '+r.unknown.length+' without a known before-value':'')+(r.reverted?' · '+r.reverted+' reverted':'')+'</span>'+(st[r.state]||'')+
+        '<span style="margin-left:auto;display:flex;gap:6px">'+
+          (can?'<button class="btn btn-w" style="padding:4px 10px;font-size:.76rem" '+(here?'':'disabled title="Switch the module to '+esc(r.modLabel)+' and fetch first"')+' onclick="undoRevert(\''+r.id+'\')">↩ Revert</button>':'')+
+          '<button class="btn btn-o" style="padding:4px 10px;font-size:.76rem" onclick="undoCsv(\''+r.id+'\')">⬇ Before-values CSV</button></span></div>';
+    }).join('');
+}
+function undoCsv(id){
+  const r=undoLoad().find(x=>x.id===id);if(!r) return;
+  zfCsvDl([['uid','record','field','value_before','value_set']].concat(r.entries.map(e=>[e.uid,e.name,r.field,zfVal(e.prev),r.valueLabel])).concat(r.unknown.map(u=>[u,'',r.field,'(unknown)',r.valueLabel])),'zdm-update-before-'+r.mk+'-'+r.at.slice(0,10)+'.csv');
+}
+const undoSame=(def,a,b)=>def&&def.type==='ref'?(a||'')===(b||''):JSON.stringify(a)===JSON.stringify(b);
+async function undoRevert(id){
+  const run=undoLoad().find(x=>x.id===id);if(!run) return;
+  if(run.acct!==undoAcct()){alert('This update was made on another account.');return;}
+  if(run.mk!==modKey()){alert('Switch the module to '+run.modLabel+' (and fetch) first.');return;}
+  if(_updRunning){alert('An update is already running.');return;}
+  const def=run.defKey?(UPD_FIELDS[run.mk]||[]).find(f=>f.key===run.defKey)||null:null;
+  // Skip records whose value no longer matches what this run set — someone changed them since.
+  const byUid=new Map(allRecs.map(r=>[String(r[uidField]||''),r]));
+  const todo=[],changed=[];
+  for(const e of run.entries){
+    const r=byUid.get(e.uid),cur=r?updCurrent(def,r,run.field):undefined;
+    if(cur!==undefined&&!undoSame(def,cur,run.value)) changed.push(e); else todo.push(e);
+  }
+  if(!todo.length){alert('Nothing to revert — all '+changed.length+' record(s) have been changed since this update.');return;}
+  if(!confirm('↩ REVERT '+todo.length+' record(s): put '+run.label+' back to its previous value'+(changed.length?'\n\n'+changed.length+' record(s) were changed since this update and will be left alone.':'')+'\n\nAccount: '+$('s-account').textContent)) return;
+  _updLogRows=[];
+  const logEl=$('upd-log');logEl.innerHTML='';logEl.style.display='block';$('upd-log-actions').style.display='block';
+  _updRunning=true;const failed=[];let ok=0;
+  try{
+    await zkPool(todo,3,async e=>{
+      const spec={def,field:run.field,value:e.prev,valueLabel:updDisplay(def,e.prev),opt:def&&def.type==='ref'?(_updOpts.find(o=>o.value===e.prev)||null):null};
+      const r=await hitUpdate(e.uid,spec,false);
+      if(r.ok){ok++;_updApplyLocal(e.uid,spec);_updLogLine(e.uid,'ok','reverted to '+spec.valueLabel+' · '+r.msg);}
+      else{failed.push(e);_updLogLine(e.uid,'err','revert failed: '+r.msg);}
+    });
+  }finally{_updRunning=false;}
+  run.reverted=(run.reverted||0)+ok;
+  run.entries=failed.concat(changed);
+  run.state=run.entries.length?'partial':'reverted';
+  undoPersist();
+  try{renderRows();}catch(e){}try{syncCustCatRow();}catch(e){}updRenderPreview();if(def&&def.type==='ref')updRenderRefOptions();
+  undoRender();
+  showMsg('fetch-msg','↩ Reverted '+ok+' record(s)'+(failed.length?', '+failed.length+' failed (try Revert again)':'')+(changed.length?', '+changed.length+' skipped (changed since)':'')+'.',failed.length?'warn':'ok');
+}
+
+// ── 3. Fetch options ────────────────────────────────────────────────────
+const FO_KEY='zdm_fetch_opts';
+let _foNote='',_foBypass=false;
+function foRead(){
+  if(_foBypass) return {newest:false,from:'',max:0};
+  const n=parseInt(($('fo-max')||{}).value,10);
+  return {newest:!!($('fo-newest')&&$('fo-newest').checked),from:(($('fo-from')||{}).value||''),max:n>0?n:0};
+}
+function foBadge(){const o=foRead(),b=$('fo-badge');if(!b)return;const p=[];if(o.newest||o.from)p.push('newest first');if(o.from)p.push('since '+o.from);if(o.max)p.push('max '+o.max);b.textContent=p.length?'· '+p.join(' · '):'';}
+function foSave(){try{localStorage.setItem(FO_KEY,JSON.stringify(foRead()));}catch(e){}foBadge();}
+function foLoad(){
+  let o={};try{o=JSON.parse(localStorage.getItem(FO_KEY)||'{}')||{};}catch(e){}
+  if($('fo-newest')) $('fo-newest').checked=!!o.newest;
+  if($('fo-from')) $('fo-from').value=o.from||'';
+  if($('fo-max')) $('fo-max').value=o.max||'';
+  foBadge();
+}
+function foClear(){if($('fo-newest'))$('fo-newest').checked=false;if($('fo-from'))$('fo-from').value='';if($('fo-max'))$('fo-max').value='';foSave();}
+const foDate=r=>{const raw=r&&(r.created_at||r.createdAt||r.date_created);const t=raw?Date.parse(raw):NaN;return isNaN(t)?null:t;};
+// Called once before paging. Asks for newest-first when wanted, and drops the sort if Zuper rejects it.
+async function foPrepare(cfg,page1Url){
+  const o=foRead();
+  const fo={active:!!(o.newest||o.from||o.max),newest:!!(o.newest||o.from),fromTs:o.from?Date.parse(o.from+'T00:00:00'):null,fromStr:o.from,max:o.max,sortParam:'',sortedOk:null,notes:[]};
+  if(!fo.active) return fo;
+  if(fo.newest&&cfg.fetchMethod!=='POST'&&!/(^|&)sort(_by)?=/.test(cfg.fetchParams||'')){
+    const sp='&sort=DESC&sort_by=created_at';
+    try{const r=await fetch(page1Url(sp),{headers:getHdrs()});if(r.ok)fo.sortParam=sp;else fo.notes.push('Zuper refused newest-first sorting for this module ('+r.status+'), so every page was read');}
+    catch(e){fo.notes.push('newest-first sorting unavailable, so every page was read');}
+  }
+  return fo;
+}
+// After each batch of pages: true = stop paging.
+function foAfterBatch(fo,all,batches){
+  if(fo.sortedOk===null&&batches[0]&&batches[0].length){
+    const ts=batches[0].map(foDate).filter(t=>t!=null);
+    fo.sortedOk=fo.sortParam!==''&&ts.length>=2&&ts.every((t,i)=>i===0||t<=ts[i-1]);
+    if(fo.newest&&fo.fromTs&&!fo.sortedOk&&fo.sortParam) fo.notes.push('Zuper did not return newest-first, so every page was read and then filtered');
+  }
+  if(fo.max&&!fo.fromTs&&all.length>=fo.max) return true;
+  if(fo.fromTs&&fo.sortedOk){
+    const last=[...batches].reverse().find(b=>b&&b.length);
+    const t=last?foDate(last[last.length-1]):null;
+    if(t!=null&&t<fo.fromTs) return true;
+    if(fo.max&&all.filter(r=>{const d=foDate(r);return d==null||d>=fo.fromTs;}).length>=fo.max) return true;
+  }
+  return false;
+}
+// After paging: apply the date floor and the record cap, and describe what was left out.
+function foFinish(fo,all){
+  let out=all;
+  if(fo.fromTs){const before=out.length;out=out.filter(r=>{const d=foDate(r);return d==null||d>=fo.fromTs;});if(before!==out.length||fo.sortedOk)fo.notes.unshift('only records created on/after '+fo.fromStr);}
+  if(fo.max&&out.length>fo.max){
+    if(fo.sortedOk===false&&fo.newest){out=out.slice().sort((a,b)=>(foDate(b)||0)-(foDate(a)||0));}
+    out=out.slice(0,fo.max);fo.notes.push('stopped after '+fo.max+' records'+(fo.newest?' (newest)':''));
+  }else if(fo.max&&all.length>=fo.max&&!fo.fromTs) fo.notes.push('stopped after '+fo.max+' records');
+  _foNote=fo.notes.join('; ');
+  return out;
+}
+
+// ── 4. Orphan finder (Toolkit → Account) ────────────────────────────────
+(function(){const g=ZK_NAV.find(x=>x[0]==='Account');if(g&&!g[1].some(i=>i[0]==='orphans'))g[1].push(['orphans','🧹','Orphan finder']);})();
+const ORPH_CHECKS=[
+  ['cust','Customers with no jobs, quotes, invoices or properties',true],
+  ['prop','Properties with no customer',false],
+  ['asset','Assets with no customer and no property',false],
+  ['jcat','Job categories no job uses',true],
+  ['jst','Job statuses no job has ever been in',true],
+  ['pcat','Product categories with no products',false],
+  ['team','Teams with no members',false],
+  ['user','Inactive users',false],
+];
+ZK_PAGES.orphans=async el=>{
+  el.innerHTML='<h3>Orphan finder</h3><p class="lead">Records that nothing points at — usually leftovers from imports, tests or old setups. Each list opens in the table, where you can review and bulk-delete it (Bulk Delete’s 🔗 Check usage runs the same scan). A record is listed only when every source was read completely; anything uncertain is reported, never listed.</p>'+
+    '<div class="zk-card">'+ORPH_CHECKS.map(([k,l,heavy])=>'<label style="display:flex;gap:8px;align-items:center;font-size:.82rem;margin:3px 0"><input type="checkbox" class="orph-chk" value="'+k+'" checked> '+esc(l)+(heavy?' <span class="jt-note">(reads every job — slower on big accounts)</span>':'')+'</label>').join('')+
+    '<div class="zk-row" style="margin-top:8px"><button class="btn btn-p" onclick="orphRun()">🧹 Find orphans</button><label class="jt-note" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="orph-fresh"> fresh read (ignore the 10-minute cache)</label><span class="jt-note" id="orph-prog"></span></div></div><div id="orph-out"></div>';
+};
+let _orph=[];
+async function orphRun(){
+  if(ZK.busy){alert('Something is already running.');return;}
+  const want=new Set([...document.querySelectorAll('.orph-chk:checked')].map(c=>c.value));
+  if(!want.size){alert('Pick at least one check.');return;}
+  const P=$('orph-prog'),out=$('orph-out'),fresh=$('orph-fresh').checked;
+  const step=t=>{if(P)P.textContent=t;};
+  const scan=async mk=>zfScan(mk,{fresh,onProgress:n=>step(((MODULES[mk]||{}).label||mk)+'… '+n.toLocaleString())});
+  const res=[];ZK.busy=true;out.innerHTML='';
+  const nm=r=>_histName(r);
+  try{
+    let jobs=null;const needJobs=want.has('cust')||want.has('jcat')||want.has('jst');
+    if(needJobs){step('Jobs…');jobs=await scan('jobs');}
+    if(want.has('cust')){
+      step('Customers…');const cust=await scan('customers');
+      const srcs=[['Jobs',jobs]];
+      for(const mk of ['estimate','invoice','property']){step(((MODULES[mk]||{}).label||mk)+'…');srcs.push([(MODULES[mk]||{}).label||mk,await scan(mk)]);}
+      const idx=srcs.map(([l,s])=>({l,s,i:zfRefIndex(s.recs,/customer/i)}));
+      const ok=cust.complete&&!cust.error&&idx.every(x=>zfReliable(x.s,x.i));
+      res.push({title:'Customers with no jobs, quotes, invoices or properties',mod:'customers',ok,notes:[zfSourceNote('Customers',cust,{probeRecs:1})].concat(idx.map(x=>zfSourceNote(x.l,x.s,x.i))),
+        items:ok?cust.recs.filter(c=>!idx.some(x=>x.i.refs.has(c.customer_uid))).map(c=>({uid:c.customer_uid,label:nm(c)})):[]});
+    }
+    if(want.has('prop')){
+      step('Properties…');const p=await scan('property');
+      const ok=p.complete&&!p.error;
+      res.push({title:'Properties with no customer',mod:'property',ok,notes:[zfSourceNote('Properties',p,{probeRecs:1})],
+        items:ok?p.recs.filter(r=>!(r.property_customers||[]).length&&!r.customer&&!r.customer_uid).map(r=>({uid:r.property_uid,label:r.property_name||r.property_address||'(no name)'})):[]});
+    }
+    if(want.has('asset')){
+      step('Assets…');const a=await scan('assets');const i=zfRefIndex(a.recs,/customer|propert/i);
+      const ok=zfReliable(a,i);
+      const per=r=>zfRefIndex([r],/customer|propert/i).probeRecs>0;
+      res.push({title:'Assets with no customer and no property',mod:'assets',ok,notes:[zfSourceNote('Assets',a,i)],
+        items:ok?a.recs.filter(r=>!per(r)).map(r=>({uid:r.asset_uid,label:(r.asset_name||'(no name)')+(r.serial_number?' · '+r.serial_number:'')})):[]});
+    }
+    if(want.has('jcat')){
+      step('Job categories…');const c=await scan('job_category');const i=zfRefIndex(jobs.recs,/categor/i);
+      const ok=c.complete&&!c.error&&zfReliable(jobs,i);
+      res.push({title:'Job categories no job uses',mod:'job_category',ok,notes:[zfSourceNote('Jobs',jobs,i)],
+        items:ok?c.recs.filter(r=>!i.refs.has(r.category_uid)).map(r=>({uid:r.category_uid,label:r.category_name})):[]});
+    }
+    if(want.has('jst')){
+      step('Job statuses…');const s=await scan('job_status');const i=zfRefIndex(jobs.recs,/status/i);
+      const ok=s.complete&&!s.error&&zfReliable(jobs,i);
+      res.push({title:'Job statuses no job has ever been in',mod:'job_status',ok,notes:[zfSourceNote('Jobs',jobs,i)],
+        items:ok?s.recs.filter(r=>!i.refs.has(r.status_uid)).map(r=>({uid:r.status_uid,label:(r._category?r._category+' → ':'')+(r.status_name||'')})):[]});
+    }
+    if(want.has('pcat')){
+      step('Product categories…');const c=await scan('product_category');step('Products…');const p=await scan('product');const i=zfRefIndex(p.recs,/categor/i);
+      const ok=c.complete&&!c.error&&zfReliable(p,i);
+      res.push({title:'Product categories with no products',mod:'product_category',ok,notes:[zfSourceNote('Parts & Services',p,i)],
+        items:ok?c.recs.filter(r=>!i.refs.has(r.category_uid||r.product_category_uid)).map(r=>({uid:r.category_uid||r.product_category_uid,label:r.category_name||r.product_category_name||''})):[]});
+    }
+    if(want.has('team')){
+      step('Teams…');const t=await scan('team');const ok=t.complete&&!t.error;
+      res.push({title:'Teams with no members',mod:'team',ok,notes:[zfSourceNote('Teams',t,{probeRecs:1})],
+        items:ok?t.recs.filter(r=>Array.isArray(r.users)&&!r.users.length).map(r=>({uid:r.team_uid,label:r.team_name})):[]});
+    }
+    if(want.has('user')){
+      step('Users…');const u=await scan('user');const ok=u.complete&&!u.error;
+      res.push({title:'Inactive users',mod:'user',ok,notes:[zfSourceNote('Users',u,{probeRecs:1})],
+        items:ok?u.recs.filter(r=>r.is_active===false).map(r=>({uid:r.user_uid,label:[r.first_name,r.last_name].filter(Boolean).join(' ')+(r.email?' · '+r.email:'')})):[]});
+    }
+  }catch(e){zkMsg('✗ '+esc(e.message),'err');}
+  finally{ZK.busy=false;step('');}
+  _orph=res;
+  out.innerHTML=res.map((c,i)=>'<details class="zk-card"'+(c.items.length?' open':'')+'><summary><span class="zk-pill '+(!c.ok?'warn':c.items.length?'err':'ok')+'">'+(!c.ok?'?':c.items.length||'✓')+'</span> <b>'+esc(c.title)+'</b></summary>'+
+    '<div class="jt-note" style="margin:6px 0">'+c.notes.map(esc).join(' · ')+(c.ok?'':' — not listed because the result could not be proven')+'</div>'+
+    (c.items.length?'<div class="zk-row"><button class="btn btn-o" onclick="orphShow('+i+')">Open these in the table</button><button class="btn btn-o" onclick="orphCsv('+i+')">⬇ CSV</button></div>'+
+      c.items.slice(0,40).map(x=>'<div style="font-size:.78rem">• '+esc(x.label||x.uid)+'</div>').join('')+(c.items.length>40?'<div class="jt-note">… and '+(c.items.length-40)+' more</div>':''):'')+'</details>').join('');
+}
+function orphCsv(i){const c=_orph[i];if(!c)return;zfCsvDl([['uid','record']].concat(c.items.map(x=>[x.uid,x.label])),'zdm-orphans-'+c.title.replace(/[^\w]+/g,'_').toLowerCase()+'.csv');}
+async function orphShow(i){
+  const c=_orph[i];if(!c) return;
+  const uids=new Set(c.items.map(x=>String(x.uid)));
+  $('zk-modal').classList.remove('open');
+  $('module').value=c.mod;onModuleChange();
+  _foBypass=true;try{await doFetch();}finally{_foBypass=false;}
+  if(uidField){filtRecs=allRecs.filter(r=>uids.has(String(r[uidField])));renderTable();showMsg('fetch-msg','Showing '+filtRecs.length+' record(s) from “'+c.title+'”. Clear the search to see all.','info');}
 }
 </script>
   <script src="../assets/back-link.js"></script>
