@@ -263,7 +263,10 @@
         <select class="inp" id="colorApplyMode"><option value="merge">Merge with existing</option><option value="replace">Replace existing</option></select>
       </div>
       <div style="display:flex;flex-direction:column"><label>Customer selection</label>
-        <select class="inp" id="colorSelMode"><option value="nonmandatory">Non-mandatory (default)</option><option value="mandatory">Mandatory</option><option value="keep">Leave unchanged</option></select>
+        <select class="inp" id="colorSelMode"><option value="nonmandatory">Non-mandatory (default)</option><option value="mandatory">Mandatory</option><option value="off">Off (no customer selection)</option><option value="keep">Leave unchanged</option></select>
+      </div>
+      <div style="display:flex;flex-direction:column"><label>Selection only (no new colors)</label>
+        <button class="btn sec small" onclick="bulkSetSelection()" title="Stage the Customer selection setting above on the selected rows — works on products that already have colors">Set on selected rows</button>
       </div>
       <div style="display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap">
         <button class="btn sec small" onclick="assignAllColors()">➕ Add ALL master colors to selected</button>
@@ -334,6 +337,7 @@ let vendors=[], vendorByUid={};
 let vChanges={};                    // product_uid -> [ {vendor_uid, vendor_sku, vendor_cost} ]
 let cChanges={};                    // product_uid -> [ colorName, ... ]  (colors staged to add)
 let colorMaster=[];                 // master list of color names (persisted)
+let cSel={};                        // product_uid -> 'off'|'optional'|'mandatory'  (customer selection staged per product)
 /* product-id + custom-fields mode */
 let pidChanges={};                  // product_uid -> { product_id?:newVal, cf:{ field_uid:newVal } }
 let customFields=[];                // [{uid,name,type}] product custom-field definitions (endpoint + discovered)
@@ -397,7 +401,7 @@ function disconnect(){
   // Clear the session + all loaded data and return to the connect step.
   _base='';_account='';
   products=[];formulas=[];formulaByUid={};vendors=[];vendorByUid={};
-  changes={};vChanges={};cChanges={};pidChanges={};customFields=[];cfByUid={};selected.clear();_results=[];_cancel=false;
+  changes={};vChanges={};cChanges={};cSel={};pidChanges={};customFields=[];cfByUid={};selected.clear();_results=[];_cancel=false;
   $('apikey').value='';
   const sv=$('saved');if(sv)sv.value='';
   $('badge').style.display='none';$('badge').textContent='';
@@ -454,7 +458,7 @@ async function fetchAll(){
       renderRows();updateStats();
       showMsg('fetch-msg','✓ Loaded '+products.length+' products and '+vendors.length+' vendors.','ok');
     }else if(mode==='color'){
-      cChanges={};
+      cChanges={};cSel={};
       buildColorSelects();renderColorMaster();buildCategoryFilter();
       $('mapCard').classList.remove('hidden');$('applyCard').classList.remove('hidden');
       renderRows();updateStats();
@@ -568,7 +572,7 @@ function matchesFilter(p){
     return true;
   }
   if(mode==='color'){
-    const staged=(cChanges[p.product_uid]||[]).length>0;
+    const staged=(cChanges[p.product_uid]||[]).length>0||!!cSel[p.product_uid];
     if(f==='unmapped')return !staged;
     if(f==='changed')return staged;
     return true;
@@ -673,7 +677,7 @@ function autoMatch(){
   renderRows();updateStats();
   showMsg('fetch-msg','✨ Auto-matched '+n+' product(s) by exact name.', n?'ok':'warn');
 }
-function resetChanges(){if(mode==='vendor')vChanges={};else if(mode==='color')cChanges={};else if(mode==='productid')pidChanges={};else changes={};renderRows();updateStats();}
+function resetChanges(){if(mode==='vendor')vChanges={};else if(mode==='color'){cChanges={};cSel={};}else if(mode==='productid')pidChanges={};else changes={};renderRows();updateStats();}
 
 /* ---------- import CSV / Excel ---------- */
 async function importMapping(){
@@ -822,10 +826,10 @@ function updateStats(){
   if(mode==='color'){
     $('s-total').textContent=products.length;
     $('s-formulas').textContent=colorMaster.length;
-    const staged=Object.keys(cChanges).filter(uid=>(cChanges[uid]||[]).length).length;
+    const staged=colorQueuedList().length;
     $('s-mapped').textContent=staged;
     $('s-changed').textContent=staged;
-    $('apply-count').textContent=staged?staged+' product(s) with staged colors':'no changes queued';
+    $('apply-count').textContent=staged?staged+' product(s) with staged color / selection changes':'no changes queued';
     return;
   }
   if(mode==='productid'){
@@ -907,7 +911,7 @@ async function apply(dry){
       let res,label;
       try{
         if(isV){label=item.entries.length+' vendor(s)';res=await updateProductVendors(p,item.entries,dry);}
-        else if(isC){label=item.colors.length+' color(s)';res=await updateProductColors(p,item.colors,dry);}
+        else if(isC){label=[item.colors.length?item.colors.length+' color(s)':'',item.sel?'selection: '+SEL_LABEL[item.sel]:''].filter(Boolean).join(', ');res=await updateProductColors(p,item.colors,dry,item.sel);}
         else if(isP){const c=item.change;const n=('product_id' in c?1:0)+Object.keys(c.cf||{}).length;label=n+' field(s)';res=await updateProductId(p,c,dry);}
         else{label=item.formulaUid?(formulaByUid[item.formulaUid]?.formula_name||item.formulaUid):'(none)';res=await updateProductFormula(p,item.formulaUid,dry);}
       }catch(e){res={ok:false,msg:e.message};label=label||'';}
@@ -1023,7 +1027,7 @@ function setMode(m){
   $('colorImportBox').classList.add('hidden');
   $('pidImportBox').classList.add('hidden');
   $('mapTitle').textContent=isV?'Map vendors to parts & services':isC?'Map color options to parts & services':isP?'Update product IDs & custom fields':'Map formulas to line items';
-  $('mapDesc').textContent=isV?'Add one or more vendors to each part (with SKU & cost), or use the bulk tools. Vendors already linked to a part are skipped on apply.':isC?'Build a color master, then add one or more colors to each part — by dropdown, bulk, or comma-separated import. On apply, colors merge into the product\'s option values (customer selection defaults to non-mandatory).':isP?'Edit each product\'s Product ID and any product custom fields inline (or import a sheet). Only rows you actually change are applied — each is read fresh, so nothing else is overwritten.':'Pick a formula per product, or use the bulk tools. Only rows where you change the formula are applied.';
+  $('mapDesc').textContent=isV?'Add one or more vendors to each part (with SKU & cost), or use the bulk tools. Vendors already linked to a part are skipped on apply.':isC?'Build a color master, then add one or more colors to each part — by dropdown, bulk, or comma-separated import. On apply, colors merge into the product\'s option values. Set Customer selection (Off / Optional / Mandatory) per row or in bulk — this also works on products that already have colors, with no new colors needed.':isP?'Edit each product\'s Product ID and any product custom fields inline (or import a sheet). Only rows you actually change are applied — each is read fresh, so nothing else is overwritten.':'Pick a formula per product, or use the bulk tools. Only rows where you change the formula are applied.';
   $('sl-2').textContent=isV?'Vendors':isC?'Colors in master':isP?'Custom fields':'Formulas';
   $('sl-3').textContent=isP?'Have an ID':(isV||isC)?'Staged':'Have formula';
   if($('fetchBtnLabel'))$('fetchBtnLabel').innerHTML=isV?'⬇ Fetch products &amp; vendors':isC?'⬇ Fetch products':isP?'⬇ Fetch products &amp; custom fields':'⬇ Fetch products &amp; formulas';
@@ -1037,7 +1041,7 @@ function setMode(m){
   $('thead').innerHTML=isV
     ? '<tr><th class="checkcol"><input type="checkbox" id="selAll" onchange="toggleAll(this.checked)"></th><th>Product</th><th>ID</th><th>Category</th><th>Vendors staged</th><th>Add vendor →</th><th>SKU</th><th>Cost</th><th>Status</th></tr>'
     : isC
-    ? '<tr><th class="checkcol"><input type="checkbox" id="selAll" onchange="toggleAll(this.checked)"></th><th>Product</th><th>ID</th><th>Category</th><th>Colors staged</th><th>Add color →</th><th>Status</th></tr>'
+    ? '<tr><th class="checkcol"><input type="checkbox" id="selAll" onchange="toggleAll(this.checked)"></th><th>Product</th><th>ID</th><th>Category</th><th>Colors staged</th><th>Customer selection</th><th>Add color →</th><th>Status</th></tr>'
     : isP
     ? '<tr><th class="checkcol"><input type="checkbox" id="selAll" onchange="toggleAll(this.checked)"></th><th>Product</th><th>Category</th><th>Current ID</th><th>New Product ID →</th>'+customFields.map(f=>'<th title="custom field">'+esc(f.name)+'</th>').join('')+'<th>Status</th></tr>'
     : '<tr><th class="checkcol"><input type="checkbox" id="selAll" onchange="toggleAll(this.checked)"></th><th>Product</th><th>ID</th><th>Category</th><th>Current formula</th><th>Map to →</th><th>Status</th></tr>';
@@ -1304,7 +1308,7 @@ function renderColorRows(){
   const tb=$('tbody');tb.innerHTML='';
   if(!products.length){$('rowcount').textContent='';return;}
   const rows=products.filter(p=>matchesSearch(p)&&matchesFilter(p));
-  if(!rows.length){tb.innerHTML='<tr><td colspan="7" class="muted small" style="padding:16px">No products match this filter.</td></tr>';}
+  if(!rows.length){tb.innerHTML='<tr><td colspan="8" class="muted small" style="padding:16px">No products match this filter.</td></tr>';}
   for(const p of rows){
     const uid=p.product_uid;
     const staged=cChanges[uid]||[];
@@ -1312,6 +1316,11 @@ function renderColorRows(){
       ? staged.map((c,i)=>'<span class="chip" style="margin:1px 3px 1px 0">'+esc(c)+' <a href="#" title="remove" onclick="removeStagedColorIdx(\''+esc(uid)+'\','+i+');return false" style="text-decoration:none;color:var(--err);font-weight:700">×</a></span>').join('')
       : '<span class="cur none">none staged</span>';
     const existing=(p.option&&Array.isArray(p.option.option_values))?p.option.option_values.length:0;
+    const cur=curSelState(p), st=cSel[uid]||'';
+    const selCell='<select data-uid="'+esc(uid)+'" onchange="onSelStage(this)" class="'+(st?'changed':'')+'" style="min-width:150px">'+
+      '<option value="">Keep ('+SEL_LABEL[cur]+')</option>'+
+      ['off','optional','mandatory'].map(v=>'<option value="'+v+'"'+(st===v?' selected':'')+'>'+SEL_LABEL[v]+'</option>').join('')+'</select>';
+    const pend=staged.length||st;
     const tr=document.createElement('tr');
     tr.innerHTML=
       '<td class="checkcol"><input type="checkbox" data-uid="'+esc(uid)+'" '+(selected.has(uid)?'checked':'')+' onchange="toggleRow(this)"></td>'+
@@ -1319,8 +1328,9 @@ function renderColorRows(){
       '<td class="muted small">'+esc(p.product_id||'—')+'</td>'+
       '<td>'+esc(catName(p))+'</td>'+
       '<td>'+chips+(existing?' <span class="muted small">('+existing+' existing)</span>':'')+'</td>'+
+      '<td>'+selCell+'</td>'+
       '<td><select data-uid="'+esc(uid)+'" onchange="onColorAdd(this)">'+colorOptionsHtml()+'</select></td>'+
-      '<td class="status '+(staged.length?'pend':'')+'">'+(staged.length?staged.length+' staged':'')+'</td>';
+      '<td class="status '+(pend?'pend':'')+'">'+[staged.length?staged.length+' color(s)':'',st?'selection':''].filter(Boolean).join(' + ')+(pend?' staged':'')+'</td>';
     tb.appendChild(tr);
   }
   $('rowcount').textContent=rows.length+' of '+products.length+' products shown';
@@ -1332,6 +1342,22 @@ function addStagedColor(uid,color){
   if(!cChanges[uid])cChanges[uid]=[];
   if(cChanges[uid].some(x=>x.toLowerCase()===color.toLowerCase()))return; // dedup staged
   cChanges[uid].push(color);
+}
+const SEL_LABEL={off:'Off',optional:'Optional',mandatory:'Mandatory'};
+// Zuper stores this as two flags on product.option: customer_selection (show the
+// variant picker to the customer) and mandate_customer_selection (must pick one).
+function curSelState(p){const o=p&&p.option;if(!o||!o.customer_selection)return 'off';return o.mandate_customer_selection?'mandatory':'optional';}
+function selFlags(st){return st==='mandatory'?{customer_selection:true,mandate_customer_selection:true}:st==='optional'?{customer_selection:true,mandate_customer_selection:false}:{customer_selection:false,mandate_customer_selection:false};}
+function stageSel(uid,st){const p=products.find(x=>x.product_uid===uid);if(!st||(p&&curSelState(p)===st&&!(cChanges[uid]||[]).length))delete cSel[uid];else cSel[uid]=st;}
+function onSelStage(sel){stageSel(sel.dataset.uid,sel.value);renderRows();updateStats();}
+function bulkSetSelection(){
+  const m=($('colorSelMode')&&$('colorSelMode').value)||'nonmandatory';
+  if(m==='keep'){alert('Pick Non-mandatory, Mandatory or Off in "Customer selection" first.');return;}
+  if(!selected.size){alert('Select some rows first (checkboxes).');return;}
+  const st=m==='nonmandatory'?'optional':m;let noOpt=0;
+  selected.forEach(uid=>{const p=products.find(x=>x.product_uid===uid);const has=p&&p.option&&Array.isArray(p.option.option_values)&&p.option.option_values.length;if(!has&&!(cChanges[uid]||[]).length&&st!=='off'){noOpt++;return;}stageSel(uid,st);});
+  renderRows();updateStats();
+  if(noOpt)alert(noOpt+' selected product(s) have no colors yet — add colors to them first (customer selection needs at least one option).');
 }
 function onColorAdd(sel){const uid=sel.dataset.uid,c=sel.value;if(!c)return;addStagedColor(uid,c);renderRows();updateStats();}
 function removeStagedColorIdx(uid,i){if(!cChanges[uid])return;cChanges[uid].splice(i,1);if(!cChanges[uid].length)delete cChanges[uid];renderRows();updateStats();}
@@ -1394,32 +1420,43 @@ function colorQueuedList(){
     const p=products.find(x=>x.product_uid===uid);
     const colors=cChanges[uid]||[];
     if(!p||!colors.length)return null;
-    return {product:p,colors};
-  }).filter(Boolean);
+    return {product:p,colors,sel:cSel[uid]||''};
+  }).filter(Boolean).concat(Object.keys(cSel).filter(uid=>!(cChanges[uid]||[]).length).map(uid=>{
+    // selection-only rows: no new colors, just flip customer_selection / mandate flags
+    const p=products.find(x=>x.product_uid===uid);
+    return p?{product:p,colors:[],sel:cSel[uid]}:null;
+  }).filter(Boolean));
 }
-async function updateProductColors(product,colors,dry){
+async function updateProductColors(product,colors,dry,selOverride){
   const uid=product.product_uid;
   // Read the full product first so nothing else is overwritten (per the safe pattern).
   let full=null;
   try{const r=await fetch(_base+'product/'+uid,{headers:getHdrs()});if(r.ok){const d=await r.json().catch(()=>({}));full=(d&&(d.data||d.product))||d;}}catch(e){}
   if(!full||typeof full!=='object')full=product;
-  const replace=$('colorApplyMode')&&$('colorApplyMode').value==='replace';
+  const selOnly=!colors.length;                 // selection-only change: keep the color list exactly as-is
+  const replace=!selOnly&&$('colorApplyMode')&&$('colorApplyMode').value==='replace';
   const selMode=($('colorSelMode')&&$('colorSelMode').value)||'nonmandatory';
   const existingOpt=(full.option&&typeof full.option==='object')?full.option:null;
   const existingVals=(existingOpt&&Array.isArray(existingOpt.option_values))?existingOpt.option_values:[];
   const seen=new Set(),outVals=[];
   const norm=s=>String(s==null?'':s).trim().toLowerCase();
   const push=(v)=>{const k=norm(v.option_value);if(!v.option_value||seen.has(k))return;seen.add(k);outVals.push(v);};
-  if(!replace) existingVals.forEach(v=>push({option_value:v.option_value,option_image:v.option_image||'',is_available:v.is_available!==false}));
+  // Keep option_uid on existing values — dropping it lets Zuper re-create the
+  // variant, which orphans vendor-catalog option links and quote selections.
+  if(!replace) existingVals.forEach(v=>push({...(v.option_uid?{option_uid:v.option_uid}:{}),option_value:v.option_value,option_image:v.option_image||'',is_available:v.is_available!==false}));
   colors.forEach(c=>push({option_value:c,option_image:'',is_available:true}));
   // Build option block; proposal behavior defaults to non-mandatory customer selection.
-  const option={...(existingOpt||{}),option_label:(existingOpt&&existingOpt.option_label)||'Option',option_values:outVals};
-  if(selMode==='nonmandatory'){option.customer_selection=true;option.mandate_customer_selection=false;}
+  const option={...(existingOpt||{}),option_label:(existingOpt&&existingOpt.option_label)||'Product Variants',option_values:outVals};
+  if(selOverride)Object.assign(option,selFlags(selOverride));   // per-row choice wins over the global dropdown
+  else if(selMode==='nonmandatory'){option.customer_selection=true;option.mandate_customer_selection=false;}
   else if(selMode==='mandatory'){option.customer_selection=true;option.mandate_customer_selection=true;}
+  else if(selMode==='off'){option.customer_selection=false;option.mandate_customer_selection=false;}
   // selMode==='keep' leaves whatever existed (or defaults false/false if new)
   else{if(option.customer_selection===undefined)option.customer_selection=true;if(option.mandate_customer_selection===undefined)option.mandate_customer_selection=false;}
   const newCount=colors.filter(c=>!existingVals.some(v=>norm(v.option_value)===norm(c))).length;
-  if(dry)return {ok:true,msg:'Dry run — '+(replace?'set':'merge to')+' '+outVals.length+' color(s)'+(replace?'':(', '+newCount+' new'))};
+  if(!outVals.length&&option.customer_selection)return {ok:false,msg:'No colors on this product — add colors before turning on customer selection'};
+  const selTxt=' · selection '+(option.customer_selection?(option.mandate_customer_selection?'Mandatory':'Optional'):'Off');
+  if(dry)return {ok:true,msg:'Dry run — '+(selOnly?'keep '+outVals.length+' color(s)':(replace?'set':'merge to')+' '+outVals.length+' color(s)'+(replace?'':(', '+newCount+' new')))+selTxt};
   let cat=full.product_category;
   if(cat&&typeof cat==='object')cat=cat.category_uid||cat.product_category||cat._id;
   const payload={product:{
@@ -1443,7 +1480,8 @@ async function updateProductColors(product,colors,dry){
   if(jd&&jd.type==='success'){
     // reflect locally so re-mapping sees the new state
     product.option=option;
-    return {ok:true,msg:(replace?'Set ':'Merged to ')+outVals.length+' color(s)'};
+    delete cSel[uid];
+    return {ok:true,msg:(selOnly?'Kept ':replace?'Set ':'Merged to ')+outVals.length+' color(s)'+selTxt};
   }
   return {ok:false,msg:(jd&&jd.message)||('HTTP '+put.status)};
 }
