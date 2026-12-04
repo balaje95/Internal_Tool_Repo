@@ -14745,6 +14745,198 @@ async function orphShow(i){
   if(uidField){filtRecs=allRecs.filter(r=>uids.has(String(r[uidField])));renderTable();showMsg('fetch-msg','Showing '+filtRecs.length+' record(s) from “'+c.title+'”. Clear the search to see all.','info');}
 }
 </script>
+<script>
+// ── Roles & permissions audit (Toolkit → Account) ───────────────────────
+// Read-only. Sources (from the Zuper web app): GET access_role (custom roles),
+// GET permission (catalog), GET access_role_permission/{role_uid} (what a role has —
+// the same call Zuper's app makes at login), GET company/modules, users via user/all
+// (user.access_role.access_role_uid). Response shapes are parsed tolerantly; the raw
+// responses are kept so an unexpected shape can be inspected on the page.
+(function(){const g=ZK_NAV.find(x=>x[0]==='Account');if(g&&!g[1].some(i=>i[0]==='roles'))g[1].push(['roles','🛡','Roles & permissions']);})();
+const RP={data:null,view:'users',q:'',raw:{}};
+const rpArr=b=>{if(Array.isArray(b))return b;if(!b||typeof b!=='object')return [];for(const k of ['data','permissions','access_roles','roles','modules','result','records'])if(Array.isArray(b[k]))return b[k];if(b.data&&typeof b.data==='object')return rpArr(b.data);return [];};
+const rpTitle=s=>String(s||'').replace(/[_.]+/g,' ').replace(/\s+/g,' ').trim().replace(/\b\w/g,c=>c.toUpperCase());
+function rpModOf(o){
+  const m=o&&(o.module||o.permission_module||o.module_details);
+  if(m&&typeof m==='object') return {key:m.module_key||m.key||m.module_uid||m.module_name||'',name:m.module_name||m.name||m.module_label||rpTitle(m.module_key||'')};
+  const k=(o&&(o.module_key||(typeof m==='string'?m:'')))||'';
+  return {key:k,name:(o&&o.module_name)||rpTitle(k)};
+}
+// Flatten any catalog shape into permission rows. A group object with module_* fields and
+// nested permissions passes its module down to its children.
+function rpFlatten(node,inherited,out){
+  if(Array.isArray(node)){node.forEach(n=>rpFlatten(n,inherited,out));return out;}
+  if(!node||typeof node!=='object') return out;
+  const p=node.permissions&&!Array.isArray(node.permissions)&&typeof node.permissions==='object'?node.permissions:node;
+  if(p.permission_uid||p.permission_key){
+    let mod=rpModOf(p);if(!mod.key&&inherited)mod=inherited;
+    const k0=String(p.permission_key||'').split('.')[0];
+    out.push({uid:p.permission_uid||'',key:p.permission_key||'',name:p.permission_name||p.permission_label||p.name||p.display_name||'',desc:p.permission_description||p.description||p.help_text||p.tooltip||'',modKey:mod.key||k0,modName:mod.name||rpTitle(k0),raw:p});
+    return out;
+  }
+  const here=(node.module_key||node.module_name)?rpModOf(node):inherited;
+  for(const k of Object.keys(node)){const v=node[k];if(v&&typeof v==='object')rpFlatten(v,here,out);}
+  return out;
+}
+// What a permission lets the user do: the catalog's own description when it has one,
+// otherwise read off the key (marked "inferred" so it isn't mistaken for Zuper's text).
+const RP_VERBS={view:'See',read:'See',list:'See the list of',create:'Create',add:'Add',new:'Create',edit:'Edit',update:'Edit',delete:'Delete',remove:'Delete',export:'Export',import:'Import',approve:'Approve',assign:'Assign',send:'Send',download:'Download',manage:'Manage',all:'Full access to',own:'Only their own',hide:'Hide',show:'Show',access:'Open',convert:'Convert',clone:'Clone',print:'Print',share:'Share',archive:'Archive',void:'Void',refund:'Refund',collect:'Collect',schedule:'Schedule',dispatch:'Dispatch',reopen:'Reopen',close:'Close',cancel:'Cancel',change:'Change'};
+function rpDescribe(p){
+  if(p.desc) return {text:p.desc,inferred:false};
+  const key=String(p.key||p.name||''),parts=key.split('.'),mod=rpTitle(p.modName||parts[0]);
+  const act=(parts.slice(1).join('_')||parts[0]).toLowerCase(),words=act.split('_').filter(Boolean);
+  const v=words.find(w=>RP_VERBS[w]);
+  let text;
+  if(words[0]==='disable') text='Turns OFF '+rpTitle(words.slice(1).join(' '))+' for this role ('+mod+')';
+  else if(v){const rest=words.filter(w=>w!==v).join(' ');text=RP_VERBS[v]+' '+(rest?rpTitle(rest)+' — ':'')+mod;}
+  else text='Access to '+rpTitle(act)+' in '+mod;
+  return {text,inferred:true};
+}
+async function rpGetAll(path,count){
+  const out=[];
+  for(let page=1;page<=50;page++){
+    const r=await zkReq(null,'GET',path+(path.includes('?')?'&':'?')+'count='+count+'&page='+page+'&sort_by=created_at&sort=ASC');
+    if(!r.ok){if(page===1)throw new Error(path+': '+r.msg);break;}
+    if(page===1)RP.raw[path]=r.body;
+    const a=rpArr(r.body);out.push(...a);
+    const tp=r.body&&(r.body.total_pages||r.body.totalPages);
+    if(a.length<count||(tp&&page>=tp))break;
+  }
+  return out;
+}
+ZK_PAGES.roles=async el=>{
+  el.innerHTML='<h3>Roles &amp; permissions</h3><p class="lead">Who has which custom access role, and — module by module — what each role can and cannot do. Read-only: nothing in the account is changed. Users with no custom role follow their built-in role (Admin / Team Leader / Field Executive).</p>'+
+    '<div class="zk-row"><button class="btn btn-p" onclick="rpLoad()">🛡 Load roles &amp; users</button><label class="jt-note" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="rp-inact" onchange="if(RP.data)rpRender()"> include inactive users</label><span class="jt-note" id="rp-prog"></span></div><div id="rp-out"></div>';
+  if(RP.data) rpRender();
+};
+async function rpLoad(){
+  if(ZK.busy){alert('Something is already running.');return;}
+  const step=t=>{const P=$('rp-prog');if(P)P.textContent=t;};ZK.busy=true;RP.raw={};
+  try{
+    step('Roles…');
+    const roles=(await rpGetAll('access_role',100)).map(r=>({uid:r.access_role_uid||r.uid||r._id,name:r.role_name||r.access_role_name||r.name||'(no name)',desc:r.role_description||r.description||'',raw:r})).filter(r=>r.uid);
+    step('Permission catalog…');
+    let catalog=[];const pc=await zkReq(null,'GET','permission');
+    if(pc.ok){RP.raw.permission=pc.body;catalog=rpFlatten(pc.body.data!==undefined?pc.body.data:pc.body,null,[]);}
+    else RP.raw.permission={error:pc.msg};
+    step('Account modules…');
+    const modules=[];const cm=await zkReq(null,'GET','company/modules');
+    if(cm.ok){
+      RP.raw['company/modules']=cm.body;
+      const walk=n=>{if(Array.isArray(n))return n.forEach(walk);if(n&&typeof n==='object'){if(n.module_key||n.module_name)modules.push({key:n.module_key||'',name:n.module_name||rpTitle(n.module_key),on:n.is_enabled!==false&&n.is_active!==false&&n.enabled!==false&&n.status!=='INACTIVE'});Object.values(n).forEach(v=>{if(v&&typeof v==='object')walk(v);});}};
+      walk(cm.body.data!==undefined?cm.body.data:cm.body);
+    }
+    await zkPool(roles,4,async role=>{
+      let r=await zkReq(null,'GET','access_role_permission/'+encodeURIComponent(role.uid)),src='access_role_permission';
+      let perms=r.ok?rpFlatten(r.body.data!==undefined?r.body.data:r.body,null,[]):[];
+      if(!r.ok||!perms.length){
+        const d=await zkReq(null,'GET','access_role/'+encodeURIComponent(role.uid));
+        if(d.ok){const alt=rpFlatten(d.body.data!==undefined?d.body.data:d.body,null,[]);if(alt.length||!r.ok){perms=alt;src='access_role/{uid}';r=d;}}
+      }
+      if(!r.ok) role.err=r.msg;
+      RP.raw['role: '+role.name+' ('+src+')']=r.body;
+      role.src=src;role.perms=perms;
+      role.on=new Set(perms.flatMap(p=>[p.uid&&'u:'+p.uid,p.key&&'k:'+p.key].filter(Boolean)));
+      // a permission_uids list on the role record itself (what PUT access_role sends) also counts
+      (role.raw.permission_uids||[]).forEach(u=>role.on.add('u:'+u));
+    },(d,n)=>step('Role permissions '+d+'/'+n+'…'));
+    // Catalog = Zuper's list, plus anything a role holds that the list didn't include.
+    const seen=new Set(catalog.map(p=>p.uid?'u:'+p.uid:'k:'+p.key));
+    roles.forEach(r=>r.perms.forEach(p=>{const id=p.uid?'u:'+p.uid:'k:'+p.key;if(!seen.has(id)){seen.add(id);catalog.push({...p,extra:true});}}));
+    step('Users…');
+    let users=await zkFetchModule('user',{onProgress:n=>step('Users… '+n)});
+    if(users.length&&!users.some(u=>'access_role' in u||'access_role_uid' in u)){
+      const det=await zkPool(users,6,async u=>{const d=await zkReq(null,'GET','user/'+encodeURIComponent(u.user_uid));return d.ok?((d.body&&d.body.data)||d.body):null;},(d,n)=>step('User details '+d+'/'+n+' (the list has no access role)…'));
+      users=users.map((u,i)=>det[i]&&typeof det[i]==='object'&&!det[i].error?{...u,...det[i]}:u);
+    }
+    RP.data={roles,catalog,modules,users,at:new Date()};
+    rpRender();
+  }catch(e){$('rp-out').innerHTML='<div class="msg msg-err" style="display:block">✗ '+esc(e.message)+'</div>';}
+  finally{ZK.busy=false;step('');}
+}
+const rpHas=(role,p)=>!!role&&((p.uid&&role.on.has('u:'+p.uid))||(p.key&&role.on.has('k:'+p.key)));
+function rpUserRole(u){
+  const a=u.access_role;const uid=(a&&typeof a==='object')?(a.access_role_uid||a.uid):(typeof a==='string'&&a?a:u.access_role_uid);
+  if(!uid) return {role:null,label:''};
+  const role=RP.data.roles.find(r=>r.uid===uid);
+  return {role,label:role?role.name:((a&&a.role_name)||'Unknown role '+String(uid).slice(0,8))};
+}
+const rpUName=u=>[u.first_name,u.last_name].filter(Boolean).join(' ')||u.email||u.user_uid;
+const rpBase=u=>(u.role&&(u.role.role_name||u.role.role_key))||'';
+const rpPName=p=>p.name||rpTitle(p.key);
+function rpUsers(){const inact=$('rp-inact')&&$('rp-inact').checked;return RP.data.users.filter(u=>inact||u.is_active!==false);}
+function rpGroups(){
+  const m=new Map();
+  for(const p of RP.data.catalog){const k=p.modKey||'other';if(!m.has(k))m.set(k,{key:k,name:p.modName||rpTitle(k),perms:[]});m.get(k).perms.push(p);}
+  return [...m.values()].map(g=>{const cm=RP.data.modules.find(x=>x.key&&x.key===g.key);if(cm&&cm.name)g.name=cm.name;g.off=cm?!cm.on:false;return g;}).sort((a,b)=>a.name.localeCompare(b.name));
+}
+function rpRender(){
+  const D=RP.data,out=$('rp-out');if(!out||!D)return;
+  const users=rpUsers(),groups=rpGroups(),total=D.catalog.length,withDesc=D.catalog.filter(p=>p.desc).length,errs=D.roles.filter(r=>r.err);
+  const tab=(k,l)=>'<button class="btn '+(RP.view===k?'btn-p':'btn-o')+'" onclick="RP.view=\''+k+'\';rpRender()">'+l+'</button>';
+  const keepFocus=document.activeElement&&document.activeElement.id==='rp-q';
+  out.innerHTML='<div class="zk-card"><b>'+D.roles.length+'</b> custom roles · <b>'+users.length+'</b> users · <b>'+total+'</b> permissions in <b>'+groups.length+'</b> modules'+
+    ' <span class="jt-note">· descriptions from Zuper: '+withDesc+'/'+total+(withDesc<total?' (the rest are read from the permission name and marked “inferred”)':'')+' · loaded '+esc(D.at.toLocaleTimeString())+'</span>'+
+    (errs.length?'<div class="msg msg-err" style="display:block;margin-top:6px">Could not read permissions for '+errs.map(r=>esc(r.name)+' ('+esc(r.err)+')').join(', ')+'</div>':'')+
+    (!total?'<div class="msg msg-err" style="display:block;margin-top:6px">No permissions could be read. Open “Raw API responses” below to see what Zuper returned.</div>':'')+'</div>'+
+    '<div class="zk-row">'+tab('users','👤 By user')+tab('roles','🛡 By role')+tab('matrix','▦ Compare roles')+
+    '<input id="rp-q" placeholder="Filter users / roles / permissions…" value="'+esc(RP.q)+'" oninput="RP.q=this.value;clearTimeout(window._rpT);window._rpT=setTimeout(rpRender,250)" style="flex:1;min-width:180px;padding:6px 9px;border:1px solid var(--border);border-radius:7px;background:var(--bg);color:var(--text)">'+
+    '<button class="btn btn-o" onclick="rpExport()">⬇ Excel</button></div><div id="rp-body"></div>'+
+    '<details class="zk-card"><summary class="jt-note">Raw API responses (for checking)</summary>'+Object.keys(RP.raw).map(k=>'<details style="margin:4px 0"><summary style="font-size:.75rem">'+esc(k)+'</summary><pre style="max-height:260px;overflow:auto;font-size:.7rem">'+esc(JSON.stringify(RP.raw[k],null,1).slice(0,60000))+'</pre></details>').join('')+'</details>';
+  if(keepFocus){const qi=$('rp-q');qi.focus();qi.setSelectionRange(qi.value.length,qi.value.length);}
+  const q=zkNorm(RP.q),body=$('rp-body');
+  const pMatch=p=>!q||zkNorm([p.name,p.key,p.desc,p.modName].join(' ')).includes(q);
+  const cell=y=>'<span class="zk-pill '+(y?'ok':'err')+'">'+(y?'✓ On':'✗ Off')+'</span>';
+  if(RP.view==='users'){
+    const rows=users.map(u=>({u,...rpUserRole(u)})).filter(x=>!q||zkNorm([rpUName(x.u),x.u.email,x.label,rpBase(x.u)].join(' ')).includes(q))
+      .sort((a,b)=>(a.label||'~').localeCompare(b.label||'~')||rpUName(a.u).localeCompare(rpUName(b.u)));
+    body.innerHTML='<table class="zk-tbl"><thead><tr><th>User</th><th>Email</th><th>Built-in role</th><th>Custom access role</th><th>Permissions on</th><th>Status</th><th></th></tr></thead><tbody>'+
+      rows.map((x,i)=>{const n=x.role?D.catalog.filter(p=>rpHas(x.role,p)).length:null;
+        return '<tr><td>'+esc(rpUName(x.u))+'</td><td>'+esc(x.u.email||'')+'</td><td>'+esc(rpBase(x.u))+'</td><td>'+(x.label?esc(x.label):'<span class="jt-note">— none (built-in role applies)</span>')+'</td><td>'+(n==null?'':n+' / '+total)+'</td><td>'+(x.u.is_active===false?'Inactive':'Active')+'</td>'+
+          '<td>'+(x.role?'<button class="btn btn-o" style="font-size:.7rem;padding:3px 9px" onclick="rpUserDetail(\''+esc(x.u.user_uid)+'\')">Module access ▸</button>':'')+'</td></tr>'+
+          '<tr id="rp-ud-'+esc(x.u.user_uid)+'" style="display:none"><td colspan="7"></td></tr>';}).join('')+'</tbody></table>';
+  }else if(RP.view==='roles'){
+    const roleMatch=r=>!q||zkNorm(r.name+' '+r.desc).includes(q);
+    const list=D.roles.filter(r=>roleMatch(r)||groups.some(g=>g.perms.some(pMatch)));
+    body.innerHTML=list.map(r=>{
+      const ru=users.filter(u=>rpUserRole(u).role===r),onN=D.catalog.filter(p=>rpHas(r,p)).length,showAll=roleMatch(r);
+      return '<details class="zk-card"'+(list.length<=2?' open':'')+'><summary><b>'+esc(r.name)+'</b> <span class="zk-pill ok">'+onN+' / '+total+' on</span> <span class="jt-note">'+ru.length+' user'+(ru.length===1?'':'s')+(r.desc?' · '+esc(r.desc):'')+'</span></summary>'+
+        '<div class="jt-note" style="margin:6px 0">Users: '+(ru.length?ru.map(u=>esc(rpUName(u))).join(', '):'none')+'</div>'+rpModuleTables(r,groups,showAll?null:pMatch)+'</details>';}).join('')||'<div class="jt-note">No roles match.</div>';
+  }else{
+    const rs=D.roles;
+    body.innerHTML='<div style="max-height:560px;overflow:auto;border:1px solid var(--border);border-radius:8px"><table class="zk-tbl"><thead><tr><th>Module</th><th>Permission</th><th>What it allows</th>'+rs.map(r=>'<th title="'+esc(r.desc)+'">'+esc(r.name)+'</th>').join('')+'</tr></thead><tbody>'+
+      groups.map(g=>g.perms.filter(pMatch).map((p,i)=>{const d=rpDescribe(p);return '<tr><td>'+(i?'':'<b>'+esc(g.name)+'</b>')+'</td><td>'+esc(rpPName(p))+'</td><td class="jt-note">'+esc(d.text)+(d.inferred?' (inferred)':'')+'</td>'+rs.map(r=>'<td style="text-align:center">'+(rpHas(r,p)?'<span style="color:#15803d">✓</span>':'<span style="color:#b91c1c">✗</span>')+'</td>').join('')+'</tr>';}).join('')).join('')+'</tbody></table></div>';
+  }
+  function rpModuleTables(r,gs,filter){
+    return gs.map(g=>{const ps=g.perms.filter(p=>!filter||filter(p));if(!ps.length)return '';const on=ps.filter(p=>rpHas(r,p)).length;
+      return '<details style="margin:4px 0"><summary style="font-size:.8rem"><b>'+esc(g.name)+'</b> — '+on+'/'+ps.length+' enabled'+(g.off?' <span class="zk-pill warn">module off for this account</span>':'')+'</summary><table class="zk-tbl"><thead><tr><th style="width:70px">Access</th><th>Permission</th><th>What it allows</th><th>Key</th></tr></thead><tbody>'+
+        ps.map(p=>{const d=rpDescribe(p);return '<tr><td>'+cell(rpHas(r,p))+'</td><td>'+esc(rpPName(p))+'</td><td>'+esc(d.text)+(d.inferred?' <span class="jt-note">(inferred)</span>':'')+'</td><td class="jt-note">'+esc(p.key)+'</td></tr>';}).join('')+'</tbody></table></details>';}).join('');
+  }
+  RP._modTables=rpModuleTables;
+}
+function rpUserDetail(uid){
+  const tr=$('rp-ud-'+uid);if(!tr)return;
+  if(tr.style.display!=='none'){tr.style.display='none';return;}
+  const u=RP.data.users.find(x=>x.user_uid===uid),x=u&&rpUserRole(u);if(!x||!x.role)return;
+  tr.firstChild.innerHTML='<div class="jt-note" style="margin:4px 0">'+esc(rpUName(u))+' · <b>'+esc(x.label)+'</b>'+(x.role.desc?' — '+esc(x.role.desc):'')+'</div>'+RP._modTables(x.role,rpGroups(),null);
+  tr.style.display='';
+}
+function rpExport(){
+  const D=RP.data;if(!D)return;
+  const groups=rpGroups(),rs=D.roles,users=rpUsers();
+  const row=(p,y)=>{const d=rpDescribe(p);return [rpPName(p),d.text,d.inferred?'inferred from name':'Zuper',p.key,y?'Enabled':'Disabled'];};
+  const sUsers=[['User','Email','Status','Built-in role','Custom access role','Role description','Permissions on','Permissions total']].concat(users.map(u=>{const x=rpUserRole(u);return [rpUName(u),u.email||'',u.is_active===false?'Inactive':'Active',rpBase(u),x.label||'(none — built-in role applies)',x.role?x.role.desc:'',x.role?D.catalog.filter(p=>rpHas(x.role,p)).length:'',D.catalog.length];}));
+  const sDetail=[['User','Email','Custom access role','Module','Permission','What it allows','Description source','Key','Access']];
+  users.forEach(u=>{const x=rpUserRole(u);if(!x.role)return;groups.forEach(g=>g.perms.forEach(p=>sDetail.push([rpUName(u),u.email||'',x.label,g.name].concat(row(p,rpHas(x.role,p))))));});
+  const sRoles=[['Role','Module','Permission','What it allows','Description source','Key','Access']];
+  rs.forEach(r=>groups.forEach(g=>g.perms.forEach(p=>sRoles.push([r.name,g.name].concat(row(p,rpHas(r,p)))))));
+  const sMod=[['Role','Module','Enabled','Total']];rs.forEach(r=>groups.forEach(g=>sMod.push([r.name,g.name,g.perms.filter(p=>rpHas(r,p)).length,g.perms.length])));
+  const sMatrix=[['Module','Permission','What it allows','Key'].concat(rs.map(r=>r.name))].concat(groups.flatMap(g=>g.perms.map(p=>[g.name,rpPName(p),rpDescribe(p).text,p.key].concat(rs.map(r=>rpHas(r,p)?'✓':'✗')))));
+  const acct=(($('s-account')&&$('s-account').textContent)||'account').replace(/[^\w-]+/g,'_').slice(0,40);
+  if(window.XLSX){const wb=XLSX.utils.book_new();[['Users',sUsers],['User x permission',sDetail],['Role permissions',sRoles],['Role summary by module',sMod],['Compare roles',sMatrix]].forEach(([n,a])=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a),n));XLSX.writeFile(wb,'roles-permissions-'+acct+'.xlsx');}
+  else{zkDl(zkCsv(sUsers),'roles-users-'+acct+'.csv','text/csv');zkDl(zkCsv(sDetail),'roles-user-permissions-'+acct+'.csv','text/csv');}
+}
+</script>
   <script src="../assets/back-link.js"></script>
 <script src="../assets/zuper-panel-bridge.js"></script>
 </body>
