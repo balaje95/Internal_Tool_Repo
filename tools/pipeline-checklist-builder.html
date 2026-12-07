@@ -97,6 +97,16 @@ h2{font-size:22px;margin:0;color:var(--ink);letter-spacing:-.01em}
 .pill:hover{border-color:var(--ink)}
 .pill[aria-pressed="true"]{background:var(--on);border-color:var(--on);color:var(--on-text);font-weight:600}
 .unanswered{margin-top:12px;font-size:13px;color:var(--muted)}
+.q-grp{grid-column:1/-1;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);padding:16px 0 4px;border-bottom:1px solid var(--rule)}
+.q.follow{background:var(--panel);padding-left:10px;padding-right:10px;border-radius:6px}
+.q-l i{font-weight:400;color:var(--faint);font-style:normal;font-size:12px}
+.pct{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.pct label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted);font-weight:600}
+.pct label span{display:flex;align-items:center;gap:3px;color:var(--text);font-weight:400}
+.pct input{width:64px;border:1px solid var(--rule-strong);border-radius:6px;padding:4px 6px;background:var(--surface);font-size:14px;color:var(--text)}
+.pct-sum{font-size:12px;color:var(--muted);flex-basis:100%}
+.pct-sum.off{color:var(--bad);font-weight:600}
+.qtext{width:100%;border:1px solid var(--rule-strong);border-radius:8px;padding:6px 10px;background:var(--surface);font:inherit;font-size:13px;color:var(--text);resize:vertical;min-height:40px}
 .unanswered b{color:var(--accent)}
 
 /* tag strip */
@@ -183,6 +193,24 @@ h2{font-size:22px;margin:0;color:var(--ink);letter-spacing:-.01em}
 .team{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px 20px;align-items:end}
 .team label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--muted)}
 .team input{border:1px solid var(--rule-strong);border-radius:8px;padding:7px 10px;background:var(--surface);font-size:14px;min-width:0}
+.phases{margin-top:18px;border-top:1px solid var(--rule);padding-top:14px}
+.ph-h{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.ph-h h3{font-size:15px;margin:0}
+.ph-win{font-size:13px;color:var(--muted)}
+.ph-row{display:grid;grid-template-columns:minmax(200px,280px) 150px 1fr minmax(170px,230px) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--rule)}
+.ph-row input{border:1px solid var(--rule-strong);border-radius:6px;padding:5px 8px;background:var(--surface);font-size:13px;color:var(--text);min-width:0}
+.ph-secs{display:flex;flex-wrap:wrap;gap:4px}
+.ph-secs .pill{font-size:12px;padding:2px 9px}
+.ph-prog{font-size:12px;color:var(--muted)}
+.ph-bar{height:6px;border-radius:4px;background:var(--panel);overflow:hidden;margin-bottom:3px}
+.ph-bar i{display:block;height:100%;background:var(--done)}
+.ph-st{font-size:11px;font-weight:800;border-radius:4px;padding:2px 7px;white-space:nowrap;margin-left:4px}
+.ph-st.ok{background:var(--accent-soft);color:var(--done)}.ph-st.risk{background:#fff4e0;color:#a35a00}.ph-st.bad{background:var(--bad-soft);color:var(--bad)}.ph-st.done{background:var(--done);color:#fff}
+.ph-del{border:0;background:none;color:var(--faint);cursor:pointer;font-size:16px}
+.phstrip{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px;font-size:13px}
+.phstrip span.ph{border:1px solid var(--rule);border-radius:8px;padding:4px 10px;background:var(--surface)}
+.flag.pc{background:var(--accent-soft);color:var(--ink)}
+@media (max-width:760px){.ph-row{grid-template-columns:1fr 1fr}.ph-secs,.ph-prog{grid-column:1/-1}}
 .team-act{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--muted)}
 .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
 .tools input[type=search],.tools select{border:1px solid var(--rule-strong);border-radius:8px;padding:6px 10px;background:var(--surface);font-size:13px}
@@ -392,7 +420,7 @@ body.mo-open .back-link{display:none!important}
 
   <section class="step no-print" aria-labelledby="h-team">
     <div class="step-h"><span class="step-n">3</span><h2 id="h-team">Team &amp; timeline</h2></div>
-    <p class="lede">Name the people behind the PM and SA / BA roles so every item has an owner, and set the dates to spread due dates across the pipelines.</p>
+    <p class="lede">Name the people behind the PM and SA / BA roles so every item has an owner, and set the dates to spread due dates across the pipelines. Then split the work into phases so everyone can see where each phase stands and whether go-live will land within ±10 days of the target.</p>
     <div class="team">
       <label>Project manager (PM)<input id="tPm" list="peopleList" autocomplete="off" placeholder="Name"></label>
       <label>Solutions / business analyst (SA / BA)<input id="tSa" list="peopleList" autocomplete="off" placeholder="Name"></label>
@@ -404,6 +432,7 @@ body.mo-open .back-link{display:none!important}
       <label class="chk" style="margin:0"><input type="checkbox" id="autoOver"> Replace dates already set</label>
       <span id="autoNote"></span>
     </div>
+    <div class="phases" id="phases"></div>
     <datalist id="peopleList"></datalist>
   </section>
 
@@ -418,6 +447,7 @@ body.mo-open .back-link{display:none!important}
       <button class="btn" id="editItems" type="button" title="Change the checklist items for the whole team">Edit items</button>
       <button class="btn quiet" id="keysBtn" type="button" aria-label="Keyboard shortcuts">?</button>
     </div>
+    <div class="phstrip" id="phstrip"></div>
     <nav class="toc" id="toc" aria-label="Jump to section"></nav>
     <div id="secs"></div>
   </section>
@@ -427,43 +457,69 @@ body.mo-open .back-link{display:none!important}
 
 <script>
 /* ---------- DATA ---------- */
-const SA = 'SA / BA', PM = 'PM', BOTH = 'PM + SA / BA';
+const SA = 'SA / BA', PM = 'PM', BOTH = 'PM + SA / BA', TBD = 'Owner TBD';
 
+/* Question types: pills (default; multi:true = pick several), pct (job mix in %), text (free text).
+   when(eff) = only asked when it returns true (follow-up questions); optional = doesn't block building.
+   grp = heading the question sits under in the profile. Ids are kept stable so saved answers survive. */
+const MIX = [['res', 'Residential retail'], ['ins', 'Insurance'], ['com', 'Commercial']];
+const mixOf = a => (a && typeof a === 'object' && !Array.isArray(a)) ? a : {};
 const QUESTIONS = [
-  { id: 'q1', label: 'Customer type', opts: ['Residential', 'Commercial', 'Both'], tags: a => (a === 'Commercial' || a === 'Both') ? ['COMMERCIAL'] : [] },
-  { id: 'q2', label: 'Services offered', hint: 'Check OI or confirm with the customer. Never assume.', opts: ['Roofing only', 'Roofing + Siding', 'Roofing + Gutters', 'Roofing + Siding + Gutters', 'Roofing + other trades'], tags: a => [...(/Siding/.test(a || '') ? ['SIDING'] : []), ...(/Gutters/.test(a || '') ? ['GUTTERS'] : [])] },
-  { id: 'q3', label: 'Work type', opts: ['Retail only', 'Insurance only', 'Retail + Insurance'], tags: a => /Insurance/.test(a || '') ? ['INSURANCE'] : [] },
-  { id: 'q13', label: 'Repair work?', opts: ['Yes', 'No'], tags: a => a === 'Yes' ? ['REPAIR'] : [] },
-  { id: 'q5', label: 'Roof types', hint: 'CPQ & PO templates are built per roof type.', opts: ['Asphalt shingle', 'Metal', 'Tile', 'Flat (TPO / EPDM)', 'Multiple'], tags: () => [] },
-  { id: 'q9', label: 'Migrating data from', multi: true, hint: 'Pick all that apply.', opts: ['CompanyCam', 'JobNimbus', 'AccuLynx', 'Other', 'None'], tags: a => listOf(a).some(v => v !== 'None') ? ['MIGRATION'] : [] },
-  { id: 'q10', label: 'Supplier ordering', multi: true, hint: 'Pick all that apply.', opts: ['ABC', 'SRS', 'QXO (Beacon)', 'None'], tags: a => listOf(a).some(v => v !== 'None') ? ['SUPPLIER'] : [] },
-  { id: 'q11', label: 'Manufacturer defined by customer?', hint: 'If No, Golden Account defaults stay unchanged.', opts: ['Yes', 'No'], tags: () => [] },
-  { id: 'q6', label: 'Marketplace / third-party lead sources?', opts: ['Yes', 'No'], tags: a => a === 'Yes' ? ['MARKETPLACE'] : [] },
-  { id: 'q7', label: 'Door-to-door canvassing?', opts: ['Yes', 'No'], tags: a => a === 'Yes' ? ['CANVASS'] : [] },
-  { id: 'q8', label: 'Uses HubSpot?', opts: ['Yes', 'No'], tags: a => a === 'Yes' ? ['HUBSPOT'] : [] },
-  { id: 'q4', label: 'Works with real estate?', opts: ['Yes', 'No'], tags: a => a === 'Yes' ? ['REAL ESTATE'] : [] },
-  { id: 'q12', label: 'Offers financing?', opts: ['Yes', 'No'], tags: a => a === 'Yes' ? ['FINANCING'] : [] },
-  { id: 'q14', label: 'Recurring / maintenance services?', opts: ['Yes', 'No'], tags: a => a === 'Yes' ? ['RECURRING'] : [] },
-  { id: 'q15', label: 'Multi-trade jobs (2+ trades on one job)?', opts: ['Yes', 'No'], tags: a => a === 'Yes' ? ['MULTI-TRADE'] : [] },
-  { id: 'q16', label: 'Multi-structure jobs (house + garage, shed…)?', opts: ['Yes', 'No'], tags: a => a === 'Yes' ? ['MULTI-STRUCTURE'] : [] },
-  { id: 'q17', label: 'Permits pulled for jobs?', opts: ['Yes', 'No'], tags: a => a === 'Yes' ? ['PERMITS'] : [] },
-  { id: 'q18', label: 'Offers warranty?', opts: ['Yes', 'No'], tags: a => a === 'Yes' ? ['WARRANTY'] : [] },
+  { id: 'q1', grp: 'The business', label: 'Customer type', hint: 'Commercial only = light commercial with no retail (e.g. OneOak, Bastion). See add-on F.', opts: ['Residential', 'Commercial', 'Both'], tags: a => (a === 'Commercial' || a === 'Both') ? ['COMMERCIAL'] : [] },
+  { id: 'q2', grp: 'The business', label: 'Services offered', multi: true, hint: 'Check OI or confirm with the customer. Never assume. Pick all that apply.', opts: ['Roofing', 'Siding', 'Gutters', 'Windows & Doors', 'Other exterior', 'General contracting', 'Recurring services'],
+    tags: a => { const l = listOf(a); return [l.includes('Siding') && 'SIDING', l.includes('Gutters') && 'GUTTERS', l.includes('Windows & Doors') && 'WINDOWS', l.includes('General contracting') && 'GENERAL CONTRACTING', l.includes('Recurring services') && 'RECURRING'].filter(Boolean); } },
+  { id: 'q14', grp: 'The business', label: 'What recurring services?', multi: true, follow: true, hint: 'Asked because Recurring services is picked.', when: e => listOf(e.q2).includes('Recurring services'), opts: ['Roof maintenance plans', 'Gutter cleaning', 'Annual / storm inspections', 'Warranty check-ups', 'Other maintenance'], tags: () => [] },
+  { id: 'q19', grp: 'The business', label: 'Job mix — % of jobs', type: 'pct', hint: 'Roughly what share of jobs are residential retail, insurance and commercial? Any insurance % turns on insurance items.',
+    tags: a => { const m = mixOf(a); return [(+m.ins > 0) && 'INSURANCE', (+m.com > 0) && 'COMMERCIAL'].filter(Boolean); } },
+  { id: 'q13', grp: 'The business', label: 'Repair work?', opts: ['Yes', 'No'], tags: a => a === 'Yes' ? ['REPAIR'] : [] },
+  { id: 'q5', grp: 'The business', label: 'Roof types', multi: true, hint: 'CPQ & PO templates are built per roof type. Pick all that apply.', opts: ['Asphalt shingle', 'Metal', 'Tile', 'Flat (TPO / EPDM)', 'Slate / cedar'], tags: () => [] },
+  { id: 'q15', grp: 'The business', label: 'Multi-trade jobs (2+ trades on one job)?', opts: ['Yes', 'No'], tags: a => a === 'Yes' ? ['MULTI-TRADE'] : [] },
+  { id: 'q16', grp: 'The business', label: 'Multi-structure jobs (house + garage, shed…)?', opts: ['Yes', 'No'], tags: a => a === 'Yes' ? ['MULTI-STRUCTURE'] : [] },
+  { id: 'q17', grp: 'The business', label: 'Permits pulled for jobs?', opts: ['Yes', 'No'], tags: a => a === 'Yes' ? ['PERMITS'] : [] },
+  { id: 'q18', grp: 'The business', label: 'Offers warranty?', opts: ['Yes', 'No'], tags: a => a === 'Yes' ? ['WARRANTY'] : [] },
+  { id: 'q6', grp: 'Leads & sales', label: 'Marketplace / third-party lead sources?', opts: ['Yes', 'No'], tags: a => a === 'Yes' ? ['MARKETPLACE'] : [] },
+  { id: 'q7', grp: 'Leads & sales', label: 'Door-to-door canvassing?', opts: ['Yes', 'No'], tags: a => a === 'Yes' ? ['CANVASS'] : [] },
+  { id: 'q4', grp: 'Leads & sales', label: 'Works with real estate?', opts: ['Yes', 'No'], tags: a => a === 'Yes' ? ['REAL ESTATE'] : [] },
+  { id: 'q22', grp: 'Leads & sales', label: 'Do you qualify all the leads?', opts: ['Yes', 'No'], tags: () => [] },
+  { id: 'q23', grp: 'Leads & sales', label: 'Explain the qualification process', type: 'text', optional: true, follow: true, when: e => !!e.q22, hint: 'Who qualifies, what they check, and which sources skip it.', tags: () => [] },
+  { id: 'q12', grp: 'Leads & sales', label: 'Offers financing?', opts: ['Yes', 'No'], tags: a => a === 'Yes' ? ['FINANCING'] : [] },
+  { id: 'q21', grp: 'Leads & sales', label: 'Works with Wisetack?', follow: true, hint: 'Only one: Wisetack, or the customer’s own (custom) financing.', when: e => e.q12 === 'Yes', opts: ['Yes — Wisetack', 'No — custom financing'], tags: () => [] },
+  { id: 'q9', grp: 'Systems & suppliers', label: 'Migrating data from', multi: true, optional: true, hint: 'Pick all that apply. Leave blank if nothing is migrated.', opts: ['CompanyCam', 'JobNimbus', 'AccuLynx'], tags: a => listOf(a).length ? ['MIGRATION'] : [] },
+  { id: 'q10', grp: 'Systems & suppliers', label: 'Supplier ordering', multi: true, hint: 'Pick all that apply.', opts: ['ABC', 'SRS', 'QXO (Beacon)', 'Local suppliers', 'None'],
+    tags: a => { const l = listOf(a); return [l.some(v => /^(ABC|SRS|QXO)/.test(v)) && 'SUPPLIER', l.includes('Local suppliers') && 'LOCAL SUPPLIER'].filter(Boolean); } },
+  { id: 'q20', grp: 'Systems & suppliers', label: 'Which local suppliers and manufacturers?', type: 'text', optional: true, follow: true, when: e => listOf(e.q10).some(v => v !== 'None'), hint: 'Name the local suppliers, and the specific manufacturers / product lines they buy (e.g. GAF Timberline HDZ).', tags: () => [] },
+  { id: 'q25', grp: 'Systems & suppliers', label: 'Zuper Glass in the contract?', opts: ['Yes', 'No'], tags: a => a === 'Yes' ? ['ZUPER GLASS'] : [] },
 ];
 
 /* item: [id, tag|null, title, desc (string or fn(ctx)), resp] ; groups: [[groupName, items]] */
 const CORE = [
+  { id: 'pre', name: 'Pre-configuration (Day 0–10)', done: 'Before configuration starts, the account already shows what Zuper offers: calling, the AI agents, a base booking widget, and Zuper Pay onboarding under way.', groups: [
+    ['Day 0–5', [
+      ['X1', null, 'Zuper Connect set up', 'calling number provisioned (ported or forwarded) and 10DLC texting registration submitted', TBD],
+      ['X2', null, 'CSR AI agent set up', 'answers calls and chats with the customer’s business details; hands off to the office', TBD],
+      ['X3', null, 'Four standard Zuper agents enabled', 'turned on with default settings, ready to walk through with the customer', TBD],
+      ['X4', null, 'Base booking widget live', 'one standard booking widget to show the customer what we offer; their own widgets are configured in the Lead Pipeline', TBD],
+      ['X5', null, 'Zuper Pay onboarding started (5–10 days)', 'merchant application submitted on Day 0–5 so approval lands before Revenue Pipeline work', TBD],
+      ['X6', null, 'Sense enabled', 'turned on for the account', TBD],
+    ]],
+    ['Day 5–10', [
+      ['X7', null, 'Golden Account baseline applied', c => `standard categories, statuses, roles & permissions in place for ${c.services} before tailoring`, TBD],
+      ['X8', null, 'Company settings baseline', 'company profile, logo, time zone, business hours, tax rates and service areas', TBD],
+      ['X9', null, 'Users created, kept inactive', 'one user per licence in the contract; deactivated until the customer is ready to open access', TBD],
+      ['X10', null, 'Integration access requested', c => `logins / API access asked for: measurement (Hover / EagleView), QuickBooks${c.on('SUPPLIER') ? ', supplier portals (' + c.supplier + ')' : ''}${c.on('MIGRATION') ? ', ' + c.migFrom + ' export' : ''}`, TBD],
+      ['X11', 'ZUPER GLASS', 'Zuper Glass shipped & set up', 'shipping tracked until delivered; set-up owners notified and config call booked', TBD],
+      ['X12', null, 'Pre-configuration shown to the customer', 'Connect, the agents and the booking widget demoed on the customer’s own account', TBD],
+    ]],
+  ] },
   { id: 'lead', name: 'Lead Pipeline', done: 'Customer starts taking leads in Zuper, and every lead follows the agreed qualification map.', groups: [
     ['Setup', [
-      ['L1', null, 'Customer profile completed', 'pre-discovery form and OI reviewed; services confirmed with the customer', PM],
-      ['L2', null, 'Golden Account cloned & tailored', c => `categories for every service line (${c.services}), Retail / Insurance / Repair, Residential / Commercial; lead statuses, roles & permissions`, SA],
       ['L3', null, 'Project flow configured', 'project category tracks each job Lead → Inspection → Won/Lost → Production → AR → Closed', SA],
       ['L4', null, 'Lead intake methodology agreed', c => `how leads come in, get assigned and worked${c.custType ? ' — for ' + c.custType : ''}`, PM],
-      ['L5', null, 'Core lead sources connected', 'Calling (Zuper Connect number ported or forwarded, 10DLC submitted) and Referral', SA],
-      ['L6', null, 'Website widget live', 'Instant Estimate, Lead Capture, Estimate & Book or Online Booking; creates contact, property & job; shared via link, QR code or embed', SA],
+      ['L5', null, 'Lead sources configured', 'every source the customer uses (Calling via Zuper Connect, Referral, website, marketplaces…) set up and tagged on the job; launched at Phase 1 go-live', SA],
+      ['L6', null, 'Website widget live', c => c.commOnly ? 'commercial only: usually a request-a-bid / Lead Capture form; creates contact, property & job; shared via link, QR code or embed' : 'Instant Estimate, Lead Capture, Estimate & Book or Online Booking; creates contact, property & job; shared via link, QR code or embed', SA],
       ['L7', 'MARKETPLACE', 'Marketplace sources connected', 'Angi, Thumbtack, Modernize, Google LSA, Meta, GHL flowing into Zuper with source tagged', SA],
       ['L8', 'CANVASS', 'Canvass leads flowing', 'door-to-door leads land in Zuper; skip-qualification rule set if agreed', SA],
-      ['L9', null, 'Lead qualification mapped by source', 'which sources go through the qualification checklist and which start directly at Inspection (do not remove trigger question)', BOTH],
-      ['L10', 'HUBSPOT', 'HubSpot integration', 'Deals ↔ Jobs and Deals ↔ Appointments syncing', SA],
+      ['L9', null, 'Lead qualification mapped by source', c => `${c.qualAll === 'Yes' ? 'every lead goes through the qualification checklist' : c.qualAll === 'No' ? 'which sources go through the qualification checklist and which start directly at Inspection' : 'all leads, or by source: which go through the qualification checklist and which start directly at Inspection'} (do not remove trigger question)${c.qualHow ? '; process: ' + c.qualHow : ''}`, BOTH],
       ['L11', 'REAL ESTATE', 'Real estate leads', 'agent / realtor contacts set up as a lead source and linked to properties', SA],
       ['L12', null, 'Lead follow-up automations', c => `speed-to-lead templates, attempt cadence, Do Not Contact / SMS opt-out${c.on('MARKETPLACE') ? '; marketplace drips' : ''}`, SA],
       ['L13', 'MIGRATION', 'Data migration complete', c => `from ${c.migFrom}: jobs, properties, customers, parts & services; spot-checked; final delta sync booked`, SA],
@@ -481,10 +537,13 @@ const CORE = [
       }, SA],
       ['I2', null, 'Status-level checklists', 'mandatory per status; answers & photos push to notes and proposal', SA],
       ['I3', null, 'Measurement tools connected', 'Hover / EagleView / QuickMeasure / file import populate CPQ tokens before the visit', SA],
-      ['I4', 'SUPPLIER', 'Supplier integration connected', c => `${c.supplier} linked; branches, pricing & availability syncing`, SA],
-      ['I5', null, 'PO templates built by customer (product master)', c => `products mapped to supplier SKUs, colors & prices per roof type${c.roof ? ' (' + c.roof + ')' : ''}${c.mfr === 'No' ? '; no manufacturer defined → Golden Account defaults unchanged' : ''}`, SA],
-      ['I6', null, 'CPQ setup (task list)', 'template count locked within 3 customer meetings max; build 1 GBB or 3 separate options; tokens drive quantities', SA],
-      ['I7', null, 'Proposal content received', c => `hero pages, layouts, T&C and policies are owned and supplied by the customer${c.on('FINANCING') ? '; financing options included' : ''}`, PM],
+      ['I4', 'SUPPLIER', 'Supplier integration & material mapping', c => `${c.supplier} linked; branches, pricing & availability syncing; track % of materials mapped (Progress % in ⋯)`, SA],
+      ['I16', 'LOCAL SUPPLIER', 'Local supplier ordering', c => `local suppliers${c.mfrs ? ' (' + c.mfrs + ')' : ''} set up as vendors; their price list loaded as products; PO sent by email / PDF`, SA],
+      ['I5', null, 'PO templates built by customer (product master)', c => `products mapped to supplier SKUs, colors & prices per roof type${c.roof ? ' (' + c.roof + ')' : ''}${c.mfrs ? '; manufacturers: ' + c.mfrs : ''}`, SA],
+      ['I15', null, 'Milestone: proposal options decided by call 2', 'project team confirms how many proposal options to configure (1 GBB or 3 separate options) and the CPQ template count per phase', BOTH],
+      ['I6', null, 'CPQ setup (task list)', 'template count locked within 3 customer meetings max; tokens drive quantities; track % of templates built (Progress % in ⋯)', SA],
+      ['I7', null, 'Proposal content received', 'hero pages, layouts, T&C and policies are owned and supplied by the customer', PM],
+      ['I17', 'FINANCING', 'Financing on proposals', c => c.fin === 'Wisetack' ? 'Wisetack connected; financing offer / pre-qualification link on proposals and invoices' : c.fin === 'Custom' ? 'custom financing: the customer’s own lenders, terms and monthly-payment wording added to the proposal' : 'Wisetack connected, or the customer’s own (custom) financing on the proposal — only one', SA],
       ['I8', 'INSURANCE', 'Insurance claim steps', 'adjuster, engineer, public adjuster & appraisal meetings with auto-created appointments; no coverage promises', SA],
       ['I9', 'INSURANCE', 'Insurance details captured', 'RCV, ACV, depreciation, deductible; pre- and post-supplement stages', SA],
       ['I10', null, 'E-sign & change orders', 'service agreement attached; accept/reject moves job to Won/Lost; re-send for signature on changes', SA],
@@ -502,6 +561,7 @@ const CORE = [
       ['P2', null, 'Production flow configured', 'permit → materials ordered → scheduled → in progress → work complete → QC; task templates & forms per status', SA],
       ['P3', null, 'Material order / PO templates', 'quantities flow from the proposal; all POs fulfilled moves job to Pre Production; partial deliveries handled', SA],
       ['P4', null, 'Work order template', 'crews and subs set up; WO totals verified (no $0 totals)', SA],
+      ['P11', 'GENERAL CONTRACTING', 'Subcontracted trades', 'subs set up per trade; sub work orders, costs and compliance documents (COI, W-9) tracked on the job', SA],
       ['P5', null, 'Scheduling & notifications', 'scheduling moves job to Schedule Confirmed; homeowner notice, 24h reminder, crew notifications', SA],
       ['P6', null, 'Crew mobile setup', 'production checklist (safety, photos, sign-off), timesheet / clock-in rules', SA],
       ['P7', null, 'Work Completion certificate', 'template set up; QC walkthrough and change orders signed', SA],
@@ -532,6 +592,8 @@ const CORE = [
     ['All pipelines', [
       ['G1', null, 'UAT sign-off', 'customer confirms each pipeline in writing', PM],
       ['G2', 'MIGRATION', 'Final data sync', 'delta migration run just before go-live; old system read-only', SA],
+      ['G6', null, 'Customer lead sources launched (Phase 1)', 'at Phase 1 go-live every configured lead source sends real leads into Zuper; old intake switched off', BOTH],
+      ['G7', 'ZUPER GLASS', 'Zuper Glass config call & UAT', 'set-up owners run the config call; Glass tested in UAT', PM],
       ['G3', null, 'Soft launch', 'pilot jobs run live; issues logged in one shared tracker', PM],
       ['G4', null, 'Hypercare', '~2 weeks of priority support; open bugs owned and dated', BOTH],
       ['G5', null, 'CSM handover', 'handover notes filed, 30-day check-in booked, go-live date updated in Zoho', PM],
@@ -541,7 +603,7 @@ const CORE = [
 
 const VAL = 'Validate & Adopt';
 const ADDONS = [
-  { id: 'A', name: 'Repair flow', tag: 'REPAIR', pipes: 'Inspection, Production, Revenue', done: 'A repair request goes from first call to a completed, paid job without using the full replacement flow.', groups: [
+  { id: 'A', name: 'Repair flow', tag: 'REPAIR', pipes: 'Lead, Inspection, Production, Revenue', done: 'A repair request goes from first call to a completed, paid job without using the full replacement flow.', groups: [
     ['Lead & Inspection', [
       ['A1', null, 'Repair category & status flow', 'own Repair category with a lighter flow: request → diagnosis visit → quote → scheduled → complete', SA],
       ['A2', null, 'Repair intake questions', 'leak location, roof age, active leak / emergency flag that prioritises scheduling', SA],
@@ -556,7 +618,7 @@ const ADDONS = [
       ['A9', null, 'Training, walkthrough & reverse KT', 'office books a repair and a tech completes it from the app', PM]]]] },
   { id: 'B', name: 'Recurring services', tag: 'RECURRING', pipes: 'Lead, Production, Revenue', done: 'One service plan creates the right visits and invoices for its full term without manual work.', groups: [
     ['Setup', [
-      ['B1', null, 'Service plans defined', 'what’s included, visit frequency, term and price, agreed with the customer', PM],
+      ['B1', null, 'Service plans defined', c => `${c.recur ? c.recur + ': ' : ''}what’s included, visit frequency, term and price, agreed with the customer`, PM],
       ['B2', null, 'Service contract set up', 'contract creates visits automatically on the agreed schedule', SA],
       ['B3', null, 'Visit checklist & report', 'maintenance checklist with photos; visit report sent to the homeowner', SA],
       ['B4', null, 'Recurring billing', 'per visit or per term; card on file / auto-pay where Zuper Pay is used', SA],
@@ -599,12 +661,14 @@ const ADDONS = [
     [VAL, [
       ['E7', null, 'End-to-end test passed', 'multi-trade proposal → e-sign → POs / WOs per trade → invoiced', PM],
       ['E8', null, 'Training, walkthrough & reverse KT', 'a rep builds a multi-trade proposal without help', PM]]]] },
-  { id: 'F', name: 'Commercial', tag: 'COMMERCIAL', pipes: 'Inspection, Revenue', done: 'A commercial bid flows from opportunity to signed contract and is billed with progress invoices and retainage.', groups: [
+  { id: 'F', name: 'Commercial', tag: 'COMMERCIAL', pipes: 'Lead, Inspection, Production, Revenue', done: 'A commercial bid flows from opportunity to signed contract and is billed with progress invoices and retainage. Commercial only (no retail, e.g. OneOak / Bastion): mark residential-only items N/A — Instant Estimate widget, GBB retail options, retail financing, canvassing.', groups: [
     ['Setup', [
-      ['F1', null, 'Commercial category & flow', 'bid / estimate stages for a longer sales cycle with several decision makers', SA],
+      ['F8', null, 'Commercial lead intake', 'bid requests / RFPs, property managers and GCs as sources; bid due date and decision makers captured on the lead', SA],
       ['F2', null, 'Organizations & contacts', 'company with multiple contacts (owner, property manager, AP) and multiple properties', SA],
+      ['F1', null, 'Commercial category & flow', 'bid / estimate stages for a longer sales cycle with several decision makers', SA],
       ['F3', null, 'Commercial CPQ', 'templates per system (TPO, EPDM, metal, coatings); per-square or line-item pricing', SA],
       ['F4', null, 'Bid proposal & documents', 'scope, exclusions, alternates; COI and lien waivers attached', SA],
+      ['F9', null, 'Commercial production', 'submittals, safety / COI documents, daily logs and multi-day crew scheduling', SA],
       ['F5', null, 'Progress billing & retainage', 'milestone / schedule-of-values invoices; retainage held and released', SA]]],
     [VAL, [
       ['F6', null, 'End-to-end test passed', 'bid → signed → progress invoice → retainage release', PM],
@@ -629,7 +693,7 @@ const ADDONS = [
     [VAL, [
       ['H6', null, 'End-to-end test passed', 'crew lead completes the safety task on mobile before starting', PM],
       ['H7', null, 'Training, walkthrough & reverse KT', 'every crew lead completes one live', PM]]]] },
-  { id: 'I', name: 'Insurance (end-to-end)', tag: 'INSURANCE', pipes: 'Inspection, Production, Revenue', done: 'An insurance claim job runs from first contact to final check with every amount tracked. Items marked “ties to” also sit in the core pipelines; tick them once.', groups: [
+  { id: 'I', name: 'Insurance (end-to-end)', tag: 'INSURANCE', pipes: 'Lead, Inspection, Production, Revenue', done: 'An insurance claim job runs from first contact to final check with every amount tracked. Items marked “ties to” also sit in the core pipelines; tick them once.', groups: [
     ['Lead', [
       ['I1', null, 'Insurance lead intake', 'carrier, claim #, date of loss and storm event captured on the lead', SA],
       ['I2', null, 'Contingency / authorization agreement', 'signed before the adjuster meeting', SA]]],
@@ -651,21 +715,34 @@ const ADDONS = [
     [VAL, [
       ['J6', null, 'Test quote matches current CRM', 'multi-structure quote compared line by line', PM],
       ['J7', null, 'End-to-end test passed', 'proposal → partial / full acceptance → POs and WOs correct', PM]]]] },
+  { id: 'K', name: 'Windows & Doors', tag: 'WINDOWS', pipes: 'Inspection, Production', done: 'Standard window and door quotes built from measurements match the customer’s current prices and flow into PO and WO.', groups: [
+    ['Setup', [
+      ['K1', null, 'Windows & doors category & flow', 'service line with inspection and production statuses (reuse the roofing flow where it fits)', SA],
+      ['K2', null, 'Window & door measurements', 'count, size (width × height / united inches), type and location per opening', SA],
+      ['K3', null, 'Standard Windows CPQ template', 'window types (double-hung, slider, casement, picture…), sizes, grids and colors; install and trim options', SA],
+      ['K4', null, 'Standard Doors CPQ template', 'entry, patio and storm doors; slab vs pre-hung; hardware and finish options', SA],
+      ['K5', null, 'Window & door products & PO template', 'products mapped to supplier / manufacturer SKUs and prices; lead times noted', SA],
+      ['K6', null, 'Install work order & crew checklist', 'removal, install, flashing / sealing, trim and before / after photos', SA]]],
+    [VAL, [
+      ['K7', null, 'Test quote matches current CRM', 'real window and door quote compared line by line', PM],
+      ['K8', null, 'End-to-end test passed', 'measurement → proposal → e-sign → PO → WO', PM],
+      ['K9', null, 'Training, walkthrough & reverse KT', 'a rep quotes windows and doors without help', PM]]]] },
 ];
 
 
 /* where each add-on item lands: pipeline id; '*' = Validate & Adopt group */
 const PLACE = {
-  A3:'insp',A4:'insp',A5:'insp',A6:'prod',A7:'rev',A8:'insp*',A9:'insp*',
+  A1:'insp',A2:'lead',A3:'insp',A4:'insp',A5:'insp',A6:'prod',A7:'rev',A8:'insp*',A9:'insp*',
   B1:'lead',B2:'prod',B3:'prod',B4:'rev',B5:'rev',B6:'lead',B7:'prod*',B8:'prod*',
   C1:'insp',C2:'insp',C3:'insp',C4:'insp',C5:'insp',C6:'prod',C7:'insp*',C8:'insp*',C9:'insp*',
   D1:'insp',D2:'insp',D3:'insp',D4:'insp',D5:'insp',D6:'insp*',D7:'insp*',D8:'insp*',
   E1:'insp',E2:'insp',E3:'insp',E4:'prod',E5:'prod',E6:'rev',E7:'prod*',E8:'insp*',
-  F3:'insp',F4:'insp',F5:'rev',F6:'rev*',F7:'insp*',
+  F8:'lead',F2:'lead',F1:'insp',F3:'insp',F4:'insp',F9:'prod',F5:'rev',F6:'rev*',F7:'insp*',
   G1:'prod',G2:'prod',G3:'prod',G4:'prod',G5:'prod',G6:'prod*',G7:'prod*',
   H1:'prod',H2:'prod',H3:'prod',H4:'prod',H5:'prod',H6:'prod*',H7:'prod*',
-  I2:'insp',I5:'insp',I6:'prod',I8:'rev',I9:'rev*',I10:'insp*',
+  I1:'lead',I2:'insp',I5:'insp',I6:'prod',I8:'rev',I9:'rev*',I10:'insp*',
   J1:'insp',J2:'insp',J3:'insp',J4:'insp',J5:'prod',J6:'insp*',J7:'insp*',
+  K1:'insp',K2:'insp',K3:'insp',K4:'insp',K5:'insp',K6:'prod',K7:'insp*',K8:'insp*',K9:'insp*',
 };
 
 /* ---------- LOGIC ---------- */
@@ -674,16 +751,36 @@ function listOf(a) { return Array.isArray(a) ? a : (a ? [a] : []); }
    as if the answer below were given (it errs towards including items), and the items it
    turns on are marked as assumptions. */
 const NOT_SURE = 'Not sure';
-const ASSUME = { q1: 'Both', q2: 'Roofing only', q3: 'Retail + Insurance', q5: 'Multiple', q9: ['Other'], q10: ['ABC', 'SRS', 'QXO (Beacon)'] };
+const ASSUME = { q1: 'Both', q2: ['Roofing'], q19: { res: 1, ins: 1, com: 1 }, q5: ['Asphalt shingle', 'Metal', 'Tile', 'Flat (TPO / EPDM)'], q9: ['CompanyCam', 'JobNimbus', 'AccuLynx'], q10: ['ABC', 'SRS', 'QXO (Beacon)'] };
 function isUnsure(a) { return a === NOT_SURE || (Array.isArray(a) && a.includes(NOT_SURE)); }
+/* is this answer filled in? (types differ: pills → list, pct → {res,ins,com}, text → string) */
+function isAns(q, a) {
+  if (a == null || a === '') return false;
+  if (isUnsure(a)) return true;
+  if (q.type === 'pct') { const m = mixOf(a); return MIX.some(([k]) => m[k] !== undefined && m[k] !== '' && !isNaN(+m[k])); }
+  if (q.type === 'text') return !!String(a).trim();
+  return listOf(a).length > 0;
+}
+function fmtAns(q, a) {
+  if (!isAns(q, a)) return '';
+  if (isUnsure(a)) return NOT_SURE;
+  if (q.type === 'pct') { const m = mixOf(a); return MIX.filter(([k]) => m[k] !== undefined && m[k] !== '').map(([k, l]) => `${l} ${+m[k]}%`).join(' · '); }
+  if (q.type === 'text') return String(a).trim();
+  return listOf(a).join(', ');
+}
+/* answers as the checklist uses them: Not sure → the assumed answer; follow-ups that aren't asked → undefined */
 function effAnswers(answers) {
   const o = {};
   for (const q of QUESTIONS) {
+    if (q.when && !q.when(o)) { o[q.id] = undefined; continue; }
     const a = (answers || {})[q.id];
-    o[q.id] = isUnsure(a) ? (ASSUME[q.id] !== undefined ? ASSUME[q.id] : (q.opts.includes('Yes') ? 'Yes' : undefined)) : a;
+    o[q.id] = isUnsure(a) ? (ASSUME[q.id] !== undefined ? ASSUME[q.id] : ((q.opts || []).includes('Yes') ? 'Yes' : undefined)) : a;
   }
   return o;
 }
+/* the questions shown for these answers (follow-ups appear when their parent asks for them) */
+function shownQs(answers) { const e = effAnswers(answers); return QUESTIONS.filter(q => !q.when || q.when(e)); }
+const leftQs = answers => shownQs(answers).filter(q => !q.optional && !isAns(q, (answers || {})[q.id]));
 function computeTags(answers) {
   const set = new Set(), eff = effAnswers(answers);
   for (const q of QUESTIONS) for (const t of q.tags(eff[q.id])) set.add(t);
@@ -710,17 +807,21 @@ function effectiveAddons(state) {
 }
 function ctxFor(state) {
   const a = effAnswers(state.answers), tags = computeTags(state.answers);
-  const services = ['roofing'];
-  if (/Siding/.test(a.q2 || '')) services.push('siding');
-  if (/Gutters/.test(a.q2 || '')) services.push('gutters');
-  if (a.q2 === 'Roofing + other trades') services.push('other trades');
+  const sv = listOf(a.q2), map = { 'Roofing': 'roofing', 'Siding': 'siding', 'Gutters': 'gutters', 'Windows & Doors': 'windows & doors', 'Other exterior': 'other exterior', 'General contracting': 'general contracting', 'Recurring services': 'recurring services' };
+  const services = sv.map(v => map[v]).filter(Boolean);
+  const mix = mixOf(a.q19), txt = v => (typeof v === 'string' && v !== NOT_SURE) ? v.trim() : '';
   return {
     on: t => tags.has(t),
-    services: a.q2 ? services.join(', ') : 'roofing, gutters, siding, windows, solar…',
+    services: services.length ? services.join(', ') : 'roofing, gutters, siding, windows, solar…',
     custType: a.q1 === 'Both' ? 'Residential and Commercial' : (a.q1 || 'Residential and Commercial'),
-    migFrom: (() => { const l = listOf(a.q9).filter(v => v !== 'None').map(v => v === 'Other' ? 'other system' : v); return l.length ? l.join(' + ') : 'CompanyCam / JobNimbus / AccuLynx'; })(),
-    supplier: (() => { const l = listOf(a.q10).filter(v => v !== 'None'); return l.length ? l.join(' + ') : 'ABC / SRS / QXO (Beacon)'; })(),
-    roof: a.q5 || '', mfr: a.q11 || '',
+    commOnly: a.q1 === 'Commercial' && !(+mix.res > 0),
+    migFrom: (() => { const l = listOf(a.q9); return l.length ? l.join(' + ') : 'CompanyCam / JobNimbus / AccuLynx'; })(),
+    supplier: (() => { const l = listOf(a.q10).filter(v => /^(ABC|SRS|QXO)/.test(v)); return l.length ? l.join(' + ') : 'ABC / SRS / QXO (Beacon)'; })(),
+    roof: listOf(a.q5).join(', '),
+    recur: listOf(a.q14).join(', '),
+    qualAll: a.q22 || '', qualHow: txt(a.q23),
+    fin: /Wisetack/.test(a.q21 || '') ? 'Wisetack' : /custom/i.test(a.q21 || '') ? 'Custom' : '',
+    mfrs: txt(a.q20),
   };
 }
 /* returns pipeline sections with add-on items merged in:
@@ -823,11 +924,21 @@ function docxFiles(state, opts) {
   body += H1('Customer Profile');
   const PW = [4200, 5880];
   let prow = hdr(PW, ['Question', 'Answer'], [0, 0]);
-  for (const q of QUESTIONS) {
-    const a = listOf(state.answers[q.id]).join(', ');
+  for (const q of shownQs(state.answers)) {
+    const a = fmtAns(q, state.answers[q.id]);
     prow += tr(tc(PW[0], para(run(q.label, { b: 1, sz: 18 }))) + tc(PW[1], para(run(a || 'Not answered', { sz: 18, c: a ? NAVY : '999999', i: !a })) ));
   }
   body += tbl(PW, prow);
+  if ((opts.phases || []).length || (opts.window && opts.window.txt)) {
+    body += H1('Phases & Timeline');
+    if (opts.window && opts.window.txt) body += para(run('Go-live window: ', { b: 1, c: NAVY, sz: 18 }) + run(opts.window.txt + (opts.window.status ? ' — ' + opts.window.status : ''), { sz: 18 }), '<w:spacing w:after="100"/>');
+    if ((opts.phases || []).length) {
+      const FW = [2200, 3480, 1400, 1500, 1500];
+      let frow = hdr(FW, ['Phase', 'Pipelines', 'Target date', 'Progress', 'Status'], [0, 0, 1, 1, 1]);
+      for (const p of opts.phases) frow += tr(tc(FW[0], para(run(p.name, { b: 1, sz: 18 }))) + tc(FW[1], para(run(p.pipes || '—', { sz: 18 }))) + tc(FW[2], para(run(fmtDate(p.due) || '—', { sz: 18 }), CTR)) + tc(FW[3], para(run(p.pctTxt, { sz: 18 }), CTR)) + tc(FW[4], para(run(p.status || '—', { b: 1, sz: 18, c: /Behind|Late/.test(p.status) ? 'C0392B' : /risk/.test(p.status) ? ORANGE : NAVY }), CTR)));
+      body += tbl(FW, frow);
+    }
+  }
   const sections = opts.sections || buildSections(state);
   const onAdd = ADDONS.filter(a => effectiveAddons(state).on[a.id]);
   body += H1('Add-on Checklists');
@@ -857,6 +968,7 @@ function docxFiles(state, opts) {
         let extraP = '';
         if (!CUSTV) {
           if (v.na) extraP += para(run('Not applicable' + (v.naWhy ? ': ' + v.naWhy : ''), { i: 1, c: GREY, sz: 16 }));
+          if (!chk && !v.na && v.pct) extraP += para(run('Progress: ' + v.pct + '%', { b: 1, c: NAVY, sz: 16 }));
           if (v.note) extraP += para(run('Note: ' + v.note, { i: 1, c: GREY, sz: 16 }));
           if (v.link) extraP += para(run('Proof: ' + v.link, { c: GREY, sz: 16 }));
           if (chk && v.by) extraP += para(run(`Ticked by ${v.by}${v.doneAt ? ' on ' + fmtDate(String(v.doneAt).slice(0, 10)) : ''}`, { c: GREY, sz: 14 }));
@@ -953,7 +1065,7 @@ function setTpl(t){if(t&&Array.isArray(t.versions)){TPL=t;ls.set(TPL_KEY,TPL);}}
 
 /* ---------- checklist state ---------- */
 function blank(){return {v:2,customer:'',answers:{},addonOverride:{},refs:{},built:false,items:{},
-  team:{pm:'',sa:'',kickoff:'',golive:''},project:null,pushedAt:null,tplVersion:latestV(),archived:false,metaAt:nowIso(),createdAt:nowIso()};}
+  team:{pm:'',sa:'',kickoff:'',golive:''},phases:[],project:null,pushedAt:null,tplVersion:latestV(),archived:false,metaAt:nowIso(),createdAt:nowIso()};}
 function normState(s){
   s=Object.assign(blank(),clone(s||{}));
   ['answers','addonOverride','refs','items'].forEach(k=>{if(!s[k]||typeof s[k]!=='object'||Array.isArray(s[k]))s[k]={};});
@@ -965,7 +1077,24 @@ function normState(s){
     delete s.checks;delete s.due;
   }
   for(const k of Object.keys(s.items)){const x=k.match(/^addon-[A-J]:(.+)$/);if(x){s.items['addon:'+x[1]]=Object.assign({},s.items[k],s.items['addon:'+x[1]]||{});delete s.items[k];}}
-  s.v=2;return s;
+  migrateAnswers(s.answers);
+  if(!Array.isArray(s.phases))s.phases=[];
+  s.v=3;return s;
+}
+/* profile v3 (Dec 2026 feedback): services multi-select (recurring folded in), work type → job mix %,
+   roof types multi-select, migration without Other / None, HubSpot and manufacturer questions dropped */
+function migrateAnswers(A){
+  const q2=A.q2;
+  if(typeof q2==='string'&&q2!==NOT_SURE){
+    const l=['Roofing'];if(/Siding/.test(q2))l.push('Siding');if(/Gutters/.test(q2))l.push('Gutters');if(/other trades/.test(q2))l.push('Other exterior');
+    if(A.q14==='Yes')l.push('Recurring services');A.q2=l;
+  }
+  if(A.q14==='Yes'||A.q14==='No'||A.q14===NOT_SURE){if(A.q14===NOT_SURE&&Array.isArray(A.q2)&&!A.q2.includes('Recurring services'))A.q2=A.q2.concat('Recurring services');delete A.q14;}
+  if(A.q3!==undefined){if(!A.q19)A.q19=A.q3===NOT_SURE?NOT_SURE:A.q3==='Insurance only'?{res:0,ins:100,com:0}:A.q3==='Retail + Insurance'?{res:50,ins:50,com:0}:{res:100,ins:0,com:0};delete A.q3;}
+  if(typeof A.q5==='string')A.q5=A.q5==='Multiple'||A.q5===NOT_SURE?[NOT_SURE]:[A.q5];
+  if(Array.isArray(A.q9)){A.q9=A.q9.filter(v=>v!=='Other'&&v!=='None');if(!A.q9.length)delete A.q9;}
+  delete A.q8;delete A.q11;
+  return A;
 }
 let state=normState(null);
 let CUR=null;          // {id, team, rev, row:{project_id, project_name, pushed_at, updated_at, updated_by, archived}}
@@ -977,7 +1106,7 @@ let VIEW=Object.assign({f:'all',own:''},ls.get(VIEW_KEY,{}));VIEW.q='';if(VIEW.f
 let PROJ=null, PROJ_AT=0, PEOPLE=[];
 let FOCUS=null;        // keyboard-focused row key
 
-const allAnswered=()=>QUESTIONS.every(q=>state.answers[q.id]&&listOf(state.answers[q.id]).length);
+const allAnswered=()=>!leftQs(state.answers).length;
 const ready=()=>allAnswered()&&state.built;
 const itm=k=>state.items[k]||{};
 function setItem(k,patch,silent){
@@ -986,7 +1115,7 @@ function setItem(k,patch,silent){
   if('done' in patch){if(patch.done){n.doneAt=nowIso();n.doneBy=me()||'';}else{delete n.doneAt;delete n.doneBy;}}
   if(patch.na){n.done=false;delete n.doneAt;delete n.doneBy;}
   if('na' in patch&&!patch.na)delete n.naWhy;
-  for(const f of ['note','link','naWhy','due','owner'])if(n[f]===''||n[f]==null)delete n[f];
+  for(const f of ['note','link','naWhy','due','owner','pct'])if(n[f]===''||n[f]==null)delete n[f];
   if(!n.na)delete n.na;
   state.items[k]=n;
   if(!silent)touch(false);
@@ -996,7 +1125,7 @@ function touch(meta){if(meta)state.metaAt=nowIso();scheduleSave();}
 /* ---------- owners ---------- */
 function roleOwner(resp){const t=state.team;if(resp===PM)return t.pm||'';if(resp===SA)return t.sa||'';if(resp===BOTH)return [t.pm,t.sa].filter(Boolean).join(' + ');return '';}
 const ownerOf=it=>itm(it.key).owner||roleOwner(it.resp);
-function pushOwner(it){const o=itm(it.key).owner;if(o)return o;const t=state.team;return it.resp===SA?(t.sa||t.pm||''):(t.pm||t.sa||'');}
+function pushOwner(it){const o=itm(it.key).owner;if(o)return o;if(it.resp===TBD)return '';const t=state.team;return it.resp===SA?(t.sa||t.pm||''):(t.pm||t.sa||'');}
 const ownerNames=it=>ownerOf(it).split(' + ').map(s=>s.trim()).filter(Boolean);
 
 /* ---------- progress ---------- */
@@ -1144,6 +1273,66 @@ function migrateOld(){
   ls.set(LKEY,L);ls.set(CUR_KEY,{id,team:false});
 }
 
+/* ---------- phases & go-live window ----------
+   state.phases = [{id, name, secs:[section ids], due:'YYYY-MM-DD'}]. Progress = ticked / (items − N/A)
+   in the phase's pipelines; status compares it with how much of the phase's time has passed. */
+const GO_TOL=10; // go-live is predictable to ± this many days
+const secName=id=>(CORE.find(c=>c.id===id)||{}).name||id;
+const shortSec=id=>secName(id).replace(' Pipeline','').replace(' (Day 0–10)','');
+function phaseOf(sec){return state.phases.filter(p=>p.secs.includes(sec)).map(p=>p.name).join(', ');}
+function statOf(keys,start,end){
+  let tot=0,dn=0;for(const k of keys){const v=itm(k);if(v.na)continue;tot++;if(v.done)dn++;}
+  const pct=tot?Math.round(dn/tot*100):0,today=todayY();
+  let status='',cls='';
+  if(tot&&dn===tot){status='Done';cls='done';}
+  else if(end){
+    if(today>end){status='Late';cls='bad';}
+    else{const a=start?new Date(start+'T12:00:00'):null,b=new Date(end+'T12:00:00'),n=new Date(today+'T12:00:00');
+      const exp=a&&b>a?Math.max(0,Math.min(100,Math.round((n-a)/(b-a)*100))):0,gap=exp-pct;
+      if(gap<=10){status='On track';cls='ok';}else if(gap<=25){status='At risk';cls='risk';}else{status='Behind';cls='bad';}}
+  }
+  return {tot,dn,pct,status,cls};
+}
+function phaseStats(){
+  const ps=state.phases.slice(),out=[];let prev=state.team.kickoff||'';
+  const sorted=ps.map((p,i)=>[p,i]).sort((a,b)=>(a[0].due||'9999').localeCompare(b[0].due||'9999')||a[1]-b[1]).map(x=>x[0]);
+  const startOf={};for(const p of sorted){startOf[p.id]=prev;if(p.due)prev=p.due;}
+  for(const p of ps){
+    const keys=sections.filter(s=>p.secs.includes(s.key)).flatMap(s=>s.groups.flatMap(g=>g.items.map(it=>it.key)));
+    const st=statOf(keys,startOf[p.id],p.due);
+    out.push(Object.assign({id:p.id,name:p.name||'Phase',pipes:p.secs.map(shortSec).join(', '),due:p.due||''},st,{pctTxt:keys.length?`${st.dn} of ${st.tot} · ${st.pct}%`:'—'}));
+  }
+  return out;
+}
+function goWindow(){
+  const g=state.team.golive;if(!g)return {txt:'',status:'',cls:''};
+  const d=new Date(g+'T12:00:00'),f=x=>fmtD(ymd(new Date(d.getTime()+x*864e5)));
+  const st=sections.length?statOf(Object.keys(KEYMAP),state.team.kickoff,g):{status:''};
+  const msg={'On track':'on track to land inside the window','At risk':'at risk of slipping past +'+GO_TOL+' days','Behind':'likely to miss the window','Late':'target date has passed','Done':'everything is ticked'}[st.status]||'';
+  return {txt:`${f(-GO_TOL)} – ${f(GO_TOL)} (target ${fmtD(g)} ± ${GO_TOL} days)`,status:msg,cls:st.cls||''};
+}
+function suggestPhases(){
+  if(state.phases.length)return;
+  state.phases=[{id:rid(),name:'Phase 1 — Leads & selling',secs:['pre','lead','insp'],due:''},{id:rid(),name:'Phase 2 — Production & revenue',secs:['prod','rev','golive'],due:state.team.golive||''}];
+}
+function renderPhases(){
+  const el=$('phases');if(!el)return;
+  const w=goWindow(),stats=phaseStats(),by={};stats.forEach(p=>by[p.id]=p);
+  el.innerHTML=`<div class="ph-h"><h3>Phases</h3><span class="ph-win">${w.txt?`Go-live window <b>${esc(w.txt)}</b>${w.status?` — <span class="ph-st ${w.cls}">${esc(w.status)}</span>`:''}`:'Set a target go-live to see the ±'+GO_TOL+'-day window.'}</span></div>
+    ${state.phases.map(p=>{const s=by[p.id]||{};return `<div class="ph-row" data-ph="${p.id}">
+      <input data-phf="name" value="${esc(p.name)}" aria-label="Phase name">
+      <input type="date" data-phf="due" value="${esc(p.due||'')}" aria-label="Target date for ${esc(p.name)}">
+      <div class="ph-secs">${CORE.map(c=>`<button type="button" class="pill" data-phsec="${c.id}" aria-pressed="${p.secs.includes(c.id)}">${esc(shortSec(c.id))}</button>`).join('')}</div>
+      <div class="ph-prog">${ready()?`<div class="ph-bar"><i style="width:${s.pct||0}%"></i></div>${esc(s.pctTxt||'—')}${s.status?`<span class="ph-st ${s.cls}">${esc(s.status)}</span>`:''}`:'Build the checklist to track'}</div>
+      <button type="button" class="ph-del" data-phdel="${p.id}" aria-label="Remove ${esc(p.name)}">✕</button></div>`;}).join('')}
+    <div class="team-act"><button class="btn" type="button" data-act="phadd">+ Add phase</button>${state.phases.length?'':'<button class="btn" type="button" data-act="phsuggest">Suggest 2 phases</button>'}<span>Pick the pipelines each phase delivers. Status compares ticked items with how much of the phase’s time has passed.</span></div>`;
+}
+function renderPhStrip(){
+  const el=$('phstrip');if(!el)return;
+  const w=goWindow(),st=phaseStats();
+  el.innerHTML=st.map(p=>`<span class="ph"><b>${esc(p.name)}</b> · ${esc(p.pctTxt)}${p.due?' · due '+esc(fmtD(p.due)):''}${p.status?` <span class="ph-st ${p.cls}">${esc(p.status)}</span>`:''}</span>`).join('')+(w.txt?`<span class="ph">Go-live ${esc(w.txt)}${w.status?` <span class="ph-st ${w.cls}">${esc(w.status)}</span>`:''}</span>`:'');
+}
+
 /* ============================================================
    RENDERING
    ============================================================ */
@@ -1173,30 +1362,43 @@ function renderBanners(){
   if(CUR&&!CUR.team&&isTeam())b.push(`<div class="banner"><span>This checklist is still <b>only in this browser</b>.</span><span class="sp"></span><button class="btn primary" type="button" data-act="moveteam">Move it to the team</button></div>`);
   const L=latestV();
   if(state.built&&L>(+state.tplVersion||0)){const v=verOf(L);b.push(`<div class="banner warn"><span>The team updated the checklist items (<b>v${L}</b>${v&&v.note?': '+esc(v.note):''}${v&&v.by?' — '+esc(v.by):''}). This checklist still uses <b>${+state.tplVersion?'v'+state.tplVersion:'the original items'}</b>.</span><span class="sp"></span><button class="btn" type="button" data-act="tpldiff">Review &amp; update</button></div>`);}
-  const uq=QUESTIONS.filter(q=>isUnsure(state.answers[q.id]));
+  const uq=shownQs(state.answers).filter(q=>isUnsure(state.answers[q.id]));
   if(uq.length&&state.built)b.push(`<div class="banner warn"><span><b>${uq.length} answer${uq.length>1?'s are':' is'} Not sure</b> (${uq.map(q=>esc(q.label)).join(', ')}). Items they turn on are marked <span class="assume">ASSUMED</span> until you confirm.</span><span class="sp"></span><button class="btn" type="button" data-act="showassumed">Show assumed items</button></div>`);
   if(state.archived)b.push(`<div class="banner"><span>This checklist is <b>archived</b>.</span><span class="sp"></span><button class="btn" type="button" data-act="unarchive">Restore</button></div>`);
   $('banners').innerHTML=b.join('');
 }
 
 const PRESETS=[
-  {name:'Typical retail roofer',a:{q1:'Residential',q2:'Roofing only',q3:'Retail only',q13:'Yes',q5:'Asphalt shingle',q11:'No',q6:'Yes',q7:'No',q8:'No',q4:'No',q12:'Yes',q14:'No',q15:'No',q16:'No',q17:'Yes',q18:'Yes'}},
-  {name:'Insurance restoration',a:{q1:'Residential',q2:'Roofing + Gutters',q3:'Retail + Insurance',q13:'Yes',q5:'Asphalt shingle',q11:'No',q6:'No',q7:'Yes',q8:'No',q4:'No',q12:'Yes',q14:'No',q15:'Yes',q16:'Yes',q17:'Yes',q18:'Yes'}},
-  {name:'Full exterior',a:{q1:'Residential',q2:'Roofing + Siding + Gutters',q3:'Retail + Insurance',q13:'Yes',q5:'Multiple',q11:'Yes',q6:'Yes',q7:'Yes',q8:'No',q4:'No',q12:'Yes',q14:'No',q15:'Yes',q16:'Yes',q17:'Yes',q18:'Yes'}},
-  {name:'Commercial roofer',a:{q1:'Commercial',q2:'Roofing only',q3:'Retail only',q13:'Yes',q5:'Flat (TPO / EPDM)',q11:'Yes',q6:'No',q7:'No',q8:'No',q4:'Yes',q12:'No',q14:'Yes',q15:'No',q16:'Yes',q17:'Yes',q18:'Yes'}},
+  {name:'Typical retail roofer',a:{q1:'Residential',q2:['Roofing'],q19:{res:100,ins:0,com:0},q13:'Yes',q5:['Asphalt shingle'],q15:'No',q16:'No',q17:'Yes',q18:'Yes',q6:'Yes',q7:'No',q4:'No',q12:'Yes',q25:'No'}},
+  {name:'Insurance restoration',a:{q1:'Residential',q2:['Roofing','Gutters'],q19:{res:30,ins:70,com:0},q13:'Yes',q5:['Asphalt shingle'],q15:'Yes',q16:'Yes',q17:'Yes',q18:'Yes',q6:'No',q7:'Yes',q4:'No',q12:'Yes',q25:'No'}},
+  {name:'Full exterior',a:{q1:'Residential',q2:['Roofing','Siding','Gutters','Windows & Doors'],q19:{res:60,ins:40,com:0},q13:'Yes',q5:['Asphalt shingle','Metal'],q15:'Yes',q16:'Yes',q17:'Yes',q18:'Yes',q6:'Yes',q7:'Yes',q4:'No',q12:'Yes',q25:'No'}},
+  {name:'Commercial only (no retail)',a:{q1:'Commercial',q2:['Roofing','Recurring services'],q14:['Roof maintenance plans','Annual / storm inspections'],q19:{res:0,ins:0,com:100},q13:'Yes',q5:['Flat (TPO / EPDM)','Metal'],q15:'No',q16:'Yes',q17:'Yes',q18:'Yes',q6:'No',q7:'No',q4:'Yes',q12:'No',q25:'No'}},
 ];
 function renderPresets(){
   $('presets').innerHTML='Start from: '+PRESETS.map((p,i)=>`<button type="button" class="chip-btn" data-preset="${i}">${esc(p.name)}</button>`).join('')+
     `<button type="button" class="chip-btn" data-act="blueprint" title="Load a blueprint JSON downloaded from the Self-Onboarding tool">⬆ Self-Onboarding blueprint</button>`;
 }
-function renderProfile(){
-  $('qs').innerHTML=QUESTIONS.map(q=>`<div class="q"><div class="q-l" id="ql-${q.id}">${esc(q.label)}${q.hint?`<small>${esc(q.hint)}</small>`:''}</div>
-    <div class="pills" role="group" aria-labelledby="ql-${q.id}">${q.opts.concat([NOT_SURE]).map(o=>`<button type="button" class="pill${o===NOT_SURE?' unsure':''}" data-q="${q.id}" data-v="${esc(o)}" aria-pressed="${listOf(state.answers[q.id]).includes(o)}">${esc(o)}</button>`).join('')}</div></div>`).join('');
+function qInput(q){
+  const a=state.answers[q.id];
+  if(q.type==='pct'){const m=mixOf(a),uns=isUnsure(a),sum=MIX.reduce((t,[k])=>t+(+m[k]||0),0);
+    return `<div class="pct">${MIX.map(([k,l])=>`<label>${esc(l)}<span><input type="number" min="0" max="100" step="5" inputmode="numeric" data-pq="${q.id}" data-pk="${k}" value="${uns||m[k]===undefined?'':esc(m[k])}" ${uns?'disabled':''} aria-label="${esc(l)} %">%</span></label>`).join('')}
+      <button type="button" class="pill unsure" data-q="${q.id}" data-v="${NOT_SURE}" aria-pressed="${uns}">${NOT_SURE}</button>
+      <span class="pct-sum${sum&&sum!==100?' off':''}" data-psum="${q.id}">${!uns&&sum?(sum===100?'Totals 100%':'Totals '+sum+'% — should be 100%'):''}</span></div>`;}
+  if(q.type==='text')return `<textarea class="qtext" rows="2" data-tq="${q.id}" placeholder="${esc(q.hint||'')}">${esc(typeof a==='string'?a:'')}</textarea>`;
+  return `<div class="pills" role="group" aria-labelledby="ql-${q.id}">${q.opts.concat([NOT_SURE]).map(o=>`<button type="button" class="pill${o===NOT_SURE?' unsure':''}" data-q="${q.id}" data-v="${esc(o)}" aria-pressed="${listOf(a).includes(o)}">${esc(o)}</button>`).join('')}</div>`;
 }
+function renderProfile(){
+  let g='';
+  $('qs').innerHTML=shownQs(state.answers).map(q=>{
+    const head=q.grp!==g?`<div class="q-grp">${esc(q.grp)}</div>`:'';g=q.grp;
+    return head+`<div class="q${q.follow?' follow':''}"><div class="q-l" id="ql-${q.id}">${q.follow?'↳ ':''}${esc(q.label)}${q.optional?' <i>(optional)</i>':''}${q.hint&&q.type!=='text'?`<small>${esc(q.hint)}</small>`:''}</div>${qInput(q)}</div>`;}).join('');
+}
+let pcT=null;
+function profileChanged(){touch(true);clearTimeout(pcT);pcT=setTimeout(()=>{renderMeta();renderAddons();renderTeam();renderChecklist();renderBanners();},250);}
 function renderMeta(){
-  const n=QUESTIONS.filter(q=>!(state.answers[q.id]&&listOf(state.answers[q.id]).length)).length;
-  const u=QUESTIONS.filter(q=>isUnsure(state.answers[q.id])).length;
-  $('unans').innerHTML=(n?`<b>${n} of ${QUESTIONS.length}</b> questions still to answer. The checklist is built once all are done.`:'All questions answered.')+(u?` <span class="assume">${u} NOT SURE</span>`:'');
+  const sq=shownQs(state.answers),req=sq.filter(q=>!q.optional),n=leftQs(state.answers).length;
+  const u=sq.filter(q=>isUnsure(state.answers[q.id])).length;
+  $('unans').innerHTML=(n?`<b>${n} of ${req.length}</b> questions still to answer. The checklist is built once all are done.`:'All questions answered.')+(u?` <span class="assume">${u} NOT SURE</span>`:'');
   const tags=[...computeTags(state.answers)],as=assumedTags(state.answers);
   $('tagstrip').innerHTML=tags.length?'Profile turns on '+tags.map(t=>`<span class="tag"${as.has(t)?' title="Assumed — a Not sure answer"':''}>${esc(t)}${as.has(t)?' ?':''}</span>`).join(''):'No tagged items turned on yet.';
 }
@@ -1213,7 +1415,7 @@ function renderAddons(){
   }).join('');
   const act=ADDONS.filter(a=>on[a.id]);
   $('refs').innerHTML=act.length?`<div class="refs-h">Reference accounts (optional)</div>`+act.map(a=>`<label><span>${a.id} · ${esc(a.name)}</span><input data-ref="${a.id}" value="${esc(state.refs[a.id]||'')}" placeholder="Account to look at before configuring"></label>`).join(''):'';
-  const left=QUESTIONS.filter(q=>!(state.answers[q.id]&&listOf(state.answers[q.id]).length)).length;
+  const left=leftQs(state.answers).length;
   $('build').disabled=left>0;
   $('build').textContent=state.built?'Checklist built':'Build checklist';
   $('buildnote').innerHTML=left?`Answer the <b>${left} remaining</b> profile question${left>1?'s':''} to build the checklist.`:(state.built?'Changes to the profile or add-ons update the checklist straight away.':'Profile complete. Confirm the add-ons above, then build the checklist.');
@@ -1222,6 +1424,7 @@ function renderTeam(){
   const t=state.team,set=(id,v)=>{const el=$(id);if(document.activeElement!==el)el.value=v||'';};
   set('tPm',t.pm);set('tSa',t.sa);set('tKick',t.kickoff);set('tLive',t.golive);
   $('autoDates').disabled=!ready()||!t.kickoff||!t.golive;
+  renderPhases();
   $('autoNote').textContent=!ready()?'Build the checklist first.':(!t.kickoff||!t.golive?'Set both dates to fill due dates.':'Spreads open items from kick-off to go-live, pipeline by pipeline, on weekdays.');
 }
 
@@ -1230,12 +1433,12 @@ const TOOLS_L={so:['Self-Onboarding','self-onboarding.html'],dm:['Data Manager',
   cc:['CompanyCam Sync','companycam-sync.html'],cpm:['Customer ↔ Property Mapper','customer-property-mapper.html'],
   pc:['Product Catalog','product-catalog.html'],pm:['Product Mapper','product-formula-mapper.html'],cpq:['CPQ Importer','cpq-importer.html'],
   db:['Dashboard Builder','dashboard-builder.html'],pcc:['Project Command Center','project-command-center.html'],};
-const LINKS={'lead:L1':['so'],'lead:L2':['so','dm'],'lead:L13':['dm','cpm'],
+const LINKS={'pre:X7':['so','dm'],'lead:L13':['dm','cpm'],'insp:I15':['cpq'],'addon:K3':['cpq'],'addon:K4':['cpq'],'addon:K5':['pc','pm'],
   'insp:I3':['pm'],'insp:I4':['pc'],'insp:I5':['pc','pm'],'insp:I6':['cpq','pm'],'addon:C2':['pm'],'addon:D2':['pm'],
   'addon:C3':['cpq'],'addon:D3':['cpq'],'addon:F3':['cpq'],'addon:J3':['cpq'],'addon:A4':['cpq'],'addon:C4':['pc','pm'],'addon:D4':['pc','pm'],
   'prod:P3':['dm'],'prod:P4':['dm'],'rev:R3':['dm'],
   'rev:R9':['db'],'golive:G1':['pd'],'golive:G5':['pd','pcc']};
-const TRAINING=new Set(['lead:L15','insp:I14','prod:P10','rev:R10','addon:A9','addon:B8','addon:C9','addon:D8','addon:E8','addon:F7','addon:G7','addon:H7','addon:I10']);
+const TRAINING=new Set(['lead:L15','insp:I14','prod:P10','rev:R10','addon:A9','addon:B8','addon:C9','addon:D8','addon:E8','addon:F7','addon:G7','addon:H7','addon:I10','addon:K9']);
 function linksFor(it){
   let l=(LINKS[it.key]||[]).slice();
   if(it.key==='lead:L13'){const m=listOf(effAnswers(state.answers).q9);if(m.includes('CompanyCam'))l.unshift('cc');if(m.includes('JobNimbus'))l.unshift('jn');}
@@ -1289,7 +1492,7 @@ function rowHtml(it){
   return `<div class="row${c?' checked':''}${ad?' addon':''}${na?' na':''}${od?' overdue':''}${FOCUS===it.key?' kfocus':''}${visible(it)?'':' f-hide'}" data-row="${it.key}" tabindex="-1">
       <input type="checkbox" class="cb" data-chk="${it.key}" ${c?'checked':''} ${na?'disabled':''} aria-label="${esc(it.title)}">
       <span class="it-n">${it.n}</span>
-      <div class="it">${it.tag?`<span class="tag">${esc(it.tag)}</span>`:''}${it.assumed?'<span class="assume" title="On because a profile answer is Not sure">ASSUMED</span>':''}<span class="it-t">${esc(it.title)}</span> <span class="it-d">— ${esc(it.desc)}</span>${na?`<span class="flag na">N/A</span>`:''}${od?`<span class="flag od">Overdue</span>`:''}${fromCC?`<span class="flag cc" title="${esc(v.doneBy)}">✓ in Command Center</span>`:''}${links.length?`<span class="it-links no-print">${links.map(([l,f])=>`<a href="${f}" target="_blank" rel="noopener" title="Open ${esc(l)}">↗ ${esc(l)}</a>`).join('')}</span>`:''}
+      <div class="it">${it.tag?`<span class="tag">${esc(it.tag)}</span>`:''}${it.assumed?'<span class="assume" title="On because a profile answer is Not sure">ASSUMED</span>':''}<span class="it-t">${esc(it.title)}</span> <span class="it-d">— ${esc(it.desc)}</span>${na?`<span class="flag na">N/A</span>`:''}${!c&&!na&&v.pct!=null&&v.pct!==''?`<span class="flag pc" title="Progress">${esc(v.pct)}%</span>`:''}${od?`<span class="flag od">Overdue</span>`:''}${fromCC?`<span class="flag cc" title="${esc(v.doneBy)}">✓ in Command Center</span>`:''}${links.length?`<span class="it-links no-print">${links.map(([l,f])=>`<a href="${f}" target="_blank" rel="noopener" title="Open ${esc(l)}">↗ ${esc(l)}</a>`).join('')}</span>`:''}
         ${na&&v.naWhy?`<span class="it-note">Not applicable: ${esc(v.naWhy)}</span>`:''}${v.note?`<span class="it-note">📝 ${esc(v.note)}</span>`:''}${v.link?`<span class="it-note">🔗 <a href="${esc(safeUrl(v.link))}" target="_blank" rel="noopener">${esc(v.link)}</a></span>`:''}
         ${sug&&!c&&!na?`<div class="sug no-print"><span>Found in the Zuper account: ${esc(sug)}</span><button type="button" data-sugok="${it.key}">Tick it</button><button type="button" data-sugno="${it.key}">Dismiss</button></div>`:''}</div>
       <div class="meta"><span class="resp">${esc(it.resp)}${own?`<small title="${esc(own)}">${esc(own)}</small>`:''}</span>
@@ -1304,8 +1507,9 @@ function detHtml(it){
   const hist=[v.done&&v.doneBy?`Ticked by ${esc(v.doneBy)}${v.doneAt?' '+esc(ago(v.doneAt)):''}`:'',v.at?`Last change ${esc(ago(v.at))}${v.by?' by '+esc(v.by):''}`:''].filter(Boolean).join(' · ');
   return `<div class="det" data-det="${it.key}">
     <label>Status<span class="seg">${[['open','Open'],['done','Done'],['na','Not applicable']].map(([k,l])=>`<button type="button" class="fchip" data-st="${k}" data-k="${it.key}" aria-pressed="${st===k}">${l}</button>`).join('')}</span></label>
-    <label${v.na?'':' hidden'}>Why it doesn’t apply<input data-f="naWhy" data-k="${it.key}" value="${esc(v.naWhy||'')}" placeholder="e.g. customer doesn’t use HubSpot"></label>
+    <label${v.na?'':' hidden'}>Why it doesn’t apply<input data-f="naWhy" data-k="${it.key}" value="${esc(v.naWhy||'')}" placeholder="e.g. customer doesn’t canvass"></label>
     <label>Owner<input data-f="owner" data-k="${it.key}" list="peopleList" value="${esc(v.owner||'')}" placeholder="${esc(ro||'Name')}${ro?' (from Team)':''}"></label>
+    <label>Progress %<input data-f="pct" data-k="${it.key}" type="number" min="0" max="100" step="5" inputmode="numeric" value="${esc(v.pct==null?'':v.pct)}" placeholder="e.g. 60 — materials mapped, templates built…"></label>
     <label>Proof link<input data-f="link" data-k="${it.key}" type="url" value="${esc(v.link||'')}" placeholder="https://… screenshot, recording or record in Zuper"></label>
     <label class="wide">Note — how it was tested, or what’s left<textarea data-f="note" data-k="${it.key}">${esc(v.note||'')}</textarea></label>
     <div class="who">${hist||'No changes yet.'}${it.edited||it.added?' · This item was edited by the team.':''}</div>
@@ -1318,10 +1522,10 @@ function renderChecklist(){
   $('print').disabled=lock;$('export').disabled=lock;
   $('cl-lede').hidden=lock;$('toc').hidden=lock;$('tools').hidden=lock;
   if(lock){
-    const left=QUESTIONS.filter(q=>!(state.answers[q.id]&&listOf(state.answers[q.id]).length)).length;
+    const left=leftQs(state.answers).length;
     $('secs').innerHTML=`<div class="locked"><h3>Your checklist appears here</h3>
       <p>It is built from the profile and add-ons, so it stays hidden until both are done.</p>
-      <ol><li class="${left?'':'ok'}">Answer all ${QUESTIONS.length} profile questions${left?` (${left} left)`:''}</li>
+      <ol><li class="${left?'':'ok'}">Answer the profile questions${left?` (${left} left)`:''}</li>
       <li class="${state.built?'ok':''}">Confirm the add-ons and click Build checklist</li></ol></div>`;
     renderCounts();renderBar();return;
   }
@@ -1362,13 +1566,14 @@ function renderCounts(){
     toc.push(`<a href="#${s.key}" class="${d===t?'complete':''}">${esc(s.name.replace(' Pipeline',''))}<span>${d}/${t}</span>${o?`<span style="color:var(--bad)">· ${o}!</span>`:''}</a>`);
   }
   $('toc').innerHTML=toc.join('');
+  renderPhStrip();if(document.activeElement&&document.activeElement.closest&&!document.activeElement.closest('#phases'))renderPhases();
   $('progtxt').innerHTML=sections.length?`<b>${dn}</b> of ${tot} done${na?` · ${na} N/A`:''}${od?` · <span style="color:var(--bad);font-weight:700">${od} overdue</span>`:''}`:'Not built yet';
   $('meter').style.width=tot?(dn/tot*100)+'%':'0';
   // print header
   $('p-title').textContent='Pipeline Checklist — '+(state.customer||'Customer');
   const eo=effectiveAddons(state).on;const ad=ADDONS.filter(a=>eo[a.id]).map(a=>a.id+' '+a.name+(state.refs[a.id]?` (ref: ${state.refs[a.id]})`:'')).join(', ')||'None';
   const t=state.team;
-  $('p-sum').innerHTML=QUESTIONS.map(q=>`<div><b>${esc(q.label)}</b> ${esc(listOf(state.answers[q.id]).join(', ')||'—')}</div>`).join('')+`<div><b>Add-ons:</b> ${esc(ad)}</div>`+
+  $('p-sum').innerHTML=shownQs(state.answers).map(q=>`<div><b>${esc(q.label)}</b> ${esc(fmtAns(q,state.answers[q.id])||'—')}</div>`).join('')+`<div><b>Add-ons:</b> ${esc(ad)}</div>`+
     [t.pm&&`<div><b>PM:</b> ${esc(t.pm)}</div>`,t.sa&&`<div><b>SA / BA:</b> ${esc(t.sa)}</div>`,t.kickoff&&`<div><b>Kick-off:</b> ${esc(fmtD(t.kickoff))}</div>`,t.golive&&`<div><b>Target go-live:</b> ${esc(fmtD(t.golive))}</div>`].filter(Boolean).join('');
 }
 
@@ -1376,9 +1581,14 @@ function renderCounts(){
    EVENTS
    ============================================================ */
 document.addEventListener('click',e=>{
+  const ps=e.target.closest('[data-phsec]');
+  if(ps){const ph=state.phases.find(x=>x.id===ps.closest('[data-ph]').dataset.ph),c=ps.dataset.phsec;if(ph){ph.secs=ph.secs.includes(c)?ph.secs.filter(x=>x!==c):CORE.map(x=>x.id).filter(x=>x===c||ph.secs.includes(x));renderPhases();renderPhStrip();touch(true);}return;}
+  const pd=e.target.closest('[data-phdel]');
+  if(pd){state.phases=state.phases.filter(x=>x.id!==pd.dataset.phdel);renderPhases();renderPhStrip();touch(true);return;}
   const p=e.target.closest('.pill');
   if(p){const q=p.dataset.q,v=p.dataset.v,Q=QUESTIONS.find(x=>x.id===q);
-    if(Q.multi){let l=listOf(state.answers[q]);if(l.includes(v))l=l.filter(x=>x!==v);else l=(v==='None'||v===NOT_SURE)?[v]:l.filter(x=>x!=='None'&&x!==NOT_SURE).concat(v);if(l.length)state.answers[q]=l;else delete state.answers[q];}
+    if(Q.type==='pct'){if(isUnsure(state.answers[q]))delete state.answers[q];else state.answers[q]=NOT_SURE;}
+    else if(Q.multi){let l=listOf(state.answers[q]);if(l.includes(v))l=l.filter(x=>x!==v);else l=(v==='None'||v===NOT_SURE)?[v]:l.filter(x=>x!=='None'&&x!==NOT_SURE).concat(v);if(l.length)state.answers[q]=l;else delete state.answers[q];}
     else if(state.answers[q]===v)delete state.answers[q];else state.answers[q]=v;
     renderProfile();renderMeta();renderAddons();renderTeam();renderChecklist();renderBanners();touch(true);
     const again=document.querySelector(`.pill[data-q="${q}"][data-v="${CSS.escape(v)}"]`);if(again)again.focus();return;}
@@ -1406,14 +1616,21 @@ document.addEventListener('change',e=>{
   if(t.dataset.due!==undefined){setItem(t.dataset.due,{due:t.value||''});softRow(t.dataset.due);return;}
   if(t.dataset.f&&t.dataset.k){softRow(t.dataset.k);return;}
   if(t.id==='fown'){VIEW.own=t.value;ls.set(VIEW_KEY,{f:VIEW.f,own:VIEW.own});renderChecklist();return;}
-  if(t.id==='tKick'||t.id==='tLive'){state.team[t.id==='tKick'?'kickoff':'golive']=t.value;renderTeam();touch(true);return;}
+  if(t.id==='tKick'||t.id==='tLive'){state.team[t.id==='tKick'?'kickoff':'golive']=t.value;renderTeam();renderPhStrip();touch(true);return;}
+  if(t.dataset.phf==='due'){renderPhases();return;}
   if(t.id==='tPm'||t.id==='tSa'){renderChecklist();renderPeople();return;}
 });
 document.addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='cust'){state.customer=t.value;renderCounts();touch(true);return;}
+  if(t.dataset.phf){const ph=state.phases.find(x=>x.id===t.closest('[data-ph]').dataset.ph);if(ph){ph[t.dataset.phf]=t.value;renderPhStrip();touch(true);}return;}
+  if(t.dataset.pq){const q=t.dataset.pq,m=Object.assign({},mixOf(state.answers[q]));if(t.value==='')delete m[t.dataset.pk];else m[t.dataset.pk]=Math.max(0,Math.min(100,+t.value||0));
+    if(Object.keys(m).length)state.answers[q]=m;else delete state.answers[q];
+    const sum=MIX.reduce((x,[k])=>x+(+m[k]||0),0),el=document.querySelector(`[data-psum="${q}"]`);if(el){el.textContent=sum?(sum===100?'Totals 100%':'Totals '+sum+'% — should be 100%'):'';el.classList.toggle('off',!!sum&&sum!==100);}
+    profileChanged();return;}
+  if(t.dataset.tq){if(t.value.trim())state.answers[t.dataset.tq]=t.value;else delete state.answers[t.dataset.tq];profileChanged();return;}
   if(t.dataset.ref){if(t.value)state.refs[t.dataset.ref]=t.value;else delete state.refs[t.dataset.ref];touch(true);return;}
-  if(t.dataset.f&&t.dataset.k){setItem(t.dataset.k,{[t.dataset.f]:t.value});return;}
+  if(t.dataset.f&&t.dataset.k){let v=t.value;if(t.dataset.f==='pct'&&v!=='')v=String(Math.max(0,Math.min(100,Math.round(+v)||0)));setItem(t.dataset.k,{[t.dataset.f]:v});return;}
   if(t.id==='tPm'||t.id==='tSa'){state.team[t.id==='tPm'?'pm':'sa']=t.value.trim();touch(true);return;}
   if(t.id==='fq'){VIEW.q=t.value;clearTimeout(e.target._t);e.target._t=setTimeout(()=>{renderChecklist();},120);return;}
 });
@@ -1427,7 +1644,7 @@ $('theme').addEventListener('click',()=>{theme=theme==='dark'?'light':'dark';app
 applyTheme();
 $('reset').addEventListener('click',()=>{
   if(!confirm('Clear the profile, add-ons, ticks and dates for this checklist?'))return;
-  const keep={team:state.team,project:state.project,pushedAt:state.pushedAt,createdAt:state.createdAt};
+  const keep={team:state.team,phases:state.phases,project:state.project,pushedAt:state.pushedAt,createdAt:state.createdAt};
   state=normState(Object.assign(blank(),keep));$('cust').value='';OPEN.clear();SUG={};renderAll();touch(true);toast('Started over');
 });
 $('clBtn').addEventListener('click',()=>openList());
@@ -1453,12 +1670,16 @@ async function act(a,el){
   if(a==='unarchive'){state.archived=false;renderBanners();touch(true);return;}
   if(a==='blueprint'){pickBlueprint=true;$('fileIn').value='';$('fileIn').click();return;}
   if(a==='close')return closeModal();
+  if(a==='phadd'){state.phases.push({id:rid(),name:'Phase '+(state.phases.length+1),secs:[],due:''});renderPhases();touch(true);return;}
+  if(a==='phsuggest'){suggestPhases();renderPhases();renderPhStrip();touch(true);return;}
 }
 
 /* ---------- presets, blueprint import ---------- */
+const KEEP_Q=['q9','q10','q20','q23'];   // always asked of the customer, never filled by a preset
 function applyPreset(p){
-  const has=Object.keys(state.answers).some(k=>k!=='q9'&&k!=='q10');
-  const go=()=>{for(const q of QUESTIONS)if(q.id!=='q9'&&q.id!=='q10'&&p.a[q.id]!==undefined)state.answers[q.id]=p.a[q.id];renderAll();touch(true);toast(`“${p.name}” filled in — migration and supplier still need an answer`,3600);};
+  const has=Object.keys(state.answers).some(k=>!KEEP_Q.includes(k));
+  const go=()=>{for(const q of QUESTIONS)if(!KEEP_Q.includes(q.id)){if(p.a[q.id]!==undefined)state.answers[q.id]=clone(p.a[q.id]);else delete state.answers[q.id];}
+    renderAll();touch(true);const l=leftQs(state.answers);toast(`“${p.name}” filled in${l.length?' — still to answer: '+l.map(q=>q.label).join(', '):''}`,4200);};
   if(!has)return go();
   modal(`<h3 id="moTitle">Use “${esc(p.name)}”?</h3><p class="sub">This replaces the answers you’ve given (except data migration and supplier ordering, which are always asked).</p>
     <div class="mo-foot"><button class="btn" data-act="close">Cancel</button><button class="btn primary" id="mOk">Replace answers</button></div>`);
@@ -1472,26 +1693,25 @@ function bpToAnswers(b){
   const segs=b.segments||[];
   if(segs.length){const com=has(segs,/commercial/i),res=has(segs,/residential|multi|new construction|insurance/i);out.q1=com&&res?'Both':com?'Commercial':'Residential';why.q1='segments: '+segs.join(', ');}
   const tr=b.trades||[];
-  if(tr.length){const si=has(tr,/siding/i),gu=has(tr,/gutter/i),other=tr.some(t=>!/roof|siding|gutter/i.test(t));
-    out.q2=si&&gu?'Roofing + Siding + Gutters':si?'Roofing + Siding':gu?'Roofing + Gutters':other?'Roofing + other trades':'Roofing only';why.q2='trades: '+tr.join(', ');}
+  if(tr.length){const l=['Roofing'];if(has(tr,/siding/i))l.push('Siding');if(has(tr,/gutter/i))l.push('Gutters');if(has(tr,/window|door/i))l.push('Windows & Doors');if(has(tr,/general contract|\bgc\b/i))l.push('General contracting');
+    if(tr.some(t=>!/roof|siding|gutter|window|door|general contract|\bgc\b/i.test(t)))l.push('Other exterior');out.q2=l;why.q2='trades: '+tr.join(', ');}
   if(b.job_types){const ins=!!jt('insurance')||has(segs,/insurance/i),ret=!!(jt('replacement')||jt('repair')||jt('inspection'));
-    if(ins||ret){out.q3=ins&&ret?'Retail + Insurance':ins?'Insurance only':'Retail only';why.q3='job types';}
+    if(ins||ret){const com=has(segs,/commercial/i);out.q19=ins&&ret?{res:50,ins:50,com:0}:ins?{res:0,ins:100,com:0}:{res:100,ins:0,com:0};if(com){const m=out.q19;m.com=Math.round(m.res/2);m.res-=m.com;if(!m.com){m.com=Math.round(m.ins/2);m.ins-=m.com;}}why.q19='job types (rough split — confirm the % with the customer)';}
     out.q13=(jt('repair')||jt('emergency'))?'Yes':'No';why.q13='repair / emergency job types';
-    if((b.job_types||[]).some(j=>j.key==='maintenance')){out.q14=jt('maintenance')?'Yes':'No';why.q14='maintenance job type';}
+    if(jt('maintenance')){out.q2=listOf(out.q2||['Roofing']).concat('Recurring services');why.q2=(why.q2?why.q2+'; ':'')+'maintenance job type';}
     const permit=(b.job_types||[]).some(j=>j.enabled&&(j.stages||[]).some(s=>/permit/i.test(s.name)))||(b.custom_fields||[]).some(f=>f.enabled&&/permit/i.test(f.name));
     if(permit){out.q17='Yes';why.q17='a permit stage or field';}
   }
   const mat=b.materials||[];
-  if(mat.length){const m=[...new Set(mat.map(x=>/asphalt|shingle/i.test(x)?'Asphalt shingle':/metal/i.test(x)?'Metal':/tile/i.test(x)?'Tile':/flat|tpo|epdm/i.test(x)?'Flat (TPO / EPDM)':'Multiple'))];out.q5=m.length>1?'Multiple':m[0];why.q5='materials: '+mat.join(', ');}
+  if(mat.length){const m=[...new Set(mat.map(x=>/asphalt|shingle/i.test(x)?'Asphalt shingle':/metal/i.test(x)?'Metal':/tile/i.test(x)?'Tile':/flat|tpo|epdm/i.test(x)?'Flat (TPO / EPDM)':'Multiple'))];out.q5=m.filter(x=>x!=='Multiple');if(!out.q5.length)delete out.q5;why.q5='materials: '+mat.join(', ');}
   const sw=String((b.company||{}).current_software||'').trim();
-  if(sw){const l=[];if(/companycam/i.test(sw))l.push('CompanyCam');if(/jobnimbus|job nimbus/i.test(sw))l.push('JobNimbus');if(/acculynx/i.test(sw))l.push('AccuLynx');if(!l.length||sw.replace(/companycam|job ?nimbus|acculynx|[,&+/]|and/ig,'').trim())l.push('Other');out.q9=[...new Set(l)];why.q9='current software: '+sw;}
+  if(sw){const l=[];if(/companycam/i.test(sw))l.push('CompanyCam');if(/jobnimbus|job nimbus/i.test(sw))l.push('JobNimbus');if(/acculynx/i.test(sw))l.push('AccuLynx');if(l.length){out.q9=[...new Set(l)];why.q9='current software: '+sw;}}
   const sup=b.suppliers||[];
-  if(sup.length){out.q10=sup.map(s=>/qxo|beacon/i.test(s)?'QXO (Beacon)':/srs/i.test(s)?'SRS':/abc/i.test(s)?'ABC':null).filter(Boolean);if(!out.q10.length)delete out.q10;else why.q10='suppliers: '+sup.join(', ');}
-  if((b.manufacturers||[]).length){out.q11='Yes';why.q11='manufacturers: '+b.manufacturers.join(', ');}
-  const integ=b.integrations||[];
-  if(has(integ,/hubspot/i)){out.q8='Yes';why.q8='integrations';}
+  if(sup.length){out.q10=[...new Set(sup.map(s=>/qxo|beacon/i.test(s)?'QXO (Beacon)':/srs/i.test(s)?'SRS':/abc/i.test(s)?'ABC':'Local suppliers'))];why.q10='suppliers: '+sup.join(', ');}
+  const local=sup.filter(s=>!/qxo|beacon|srs|abc/i.test(s)),mf=b.manufacturers||[];
+  if(local.length||mf.length){out.q20=[local.length&&'Local: '+local.join(', '),mf.length&&'Manufacturers: '+mf.join(', ')].filter(Boolean).join('; ');why.q20='suppliers / manufacturers';}
   const pp=b.proposals||{};
-  if(String(pp.financing||'').trim()){out.q12='Yes';why.q12='financing: '+pp.financing;}
+  if(String(pp.financing||'').trim()){out.q12='Yes';why.q12='financing: '+pp.financing;if(/wisetack/i.test(pp.financing)){out.q21='Yes — Wisetack';why.q21=why.q12;}}
   if(String(pp.warranty||'').trim()){out.q18='Yes';why.q18='warranty: '+pp.warranty;}
   return {answers:out,why,customer:(b.company||{}).name||'',golive:(b.company||{}).go_live||''};
 }
@@ -1500,7 +1720,7 @@ function applyBlueprint(b){
   if(!keys.length&&!r.customer)return toast('Nothing in that blueprint maps to the profile questions',4000);
   modal(`<h3 id="moTitle">Fill the profile from the Self-Onboarding blueprint</h3>
     <p class="sub">${keys.length} of ${QUESTIONS.length} answers can be read from the blueprint. The rest still need an answer — check the ones below with the customer.</p>
-    <div class="cl-list">${keys.map(k=>{const q=QUESTIONS.find(x=>x.id===k);const cur=state.answers[k];return `<div class="cl-row" style="grid-template-columns:1fr 1fr"><div><div class="nm">${esc(q.label)}</div><div class="mt">from ${esc(r.why[k]||'')}</div></div><div>${esc(listOf(r.answers[k]).join(', '))}${cur&&listOf(cur).join(', ')!==listOf(r.answers[k]).join(', ')?`<div class="mt">now: ${esc(listOf(cur).join(', '))}</div>`:''}</div></div>`;}).join('')}</div>
+    <div class="cl-list">${keys.map(k=>{const q=QUESTIONS.find(x=>x.id===k);const cur=state.answers[k],na=fmtAns(q,r.answers[k]),ca=fmtAns(q,cur);return `<div class="cl-row" style="grid-template-columns:1fr 1fr"><div><div class="nm">${esc(q.label)}</div><div class="mt">from ${esc(r.why[k]||'')}</div></div><div>${esc(na)}${ca&&ca!==na?`<div class="mt">now: ${esc(ca)}</div>`:''}</div></div>`;}).join('')}</div>
     <label class="chk"><input type="checkbox" id="bpRep"> Replace answers already given</label>
     ${r.customer?`<label class="chk"><input type="checkbox" id="bpCust" ${state.customer?'':'checked'}> Set the customer name to “${esc(r.customer)}”</label>`:''}
     ${r.golive?`<label class="chk"><input type="checkbox" id="bpLive" ${state.team.golive?'':'checked'}> Set the target go-live to ${esc(fmtD(r.golive))}</label>`:''}
@@ -1531,7 +1751,7 @@ function importFile(f){
 }
 
 /* ---------- auto due dates ---------- */
-const WIN={lead:[0,.3],insp:[.15,.55],prod:[.4,.8],rev:[.6,.92],golive:[.86,1]};
+const WIN={pre:[0,.1],lead:[0,.3],insp:[.15,.55],prod:[.4,.8],rev:[.6,.92],golive:[.86,1]};
 function fillDates(over){
   const t=state.team;if(!t.kickoff||!t.golive)return 0;
   const k=new Date(t.kickoff+'T12:00:00'),g=new Date(t.golive+'T12:00:00'),span=Math.round((g-k)/864e5);
@@ -1541,7 +1761,8 @@ function fillDates(over){
     const w=WIN[s.key]||[0,1],its=s.groups.flatMap(gr=>gr.items);
     its.forEach((it,i)=>{
       const v=itm(it.key);if(v.done||v.na)return;if(v.due&&!over)return;
-      let d=new Date(k.getTime()+Math.round(span*(w[0]+(w[1]-w[0])*((i+1)/its.length)))*864e5);
+      const off=s.key==='pre'?Math.min(span,Math.round(10*(i+1)/its.length)):Math.round(span*(w[0]+(w[1]-w[0])*((i+1)/its.length)));
+      let d=new Date(k.getTime()+off*864e5);
       const wd=d.getDay();if(wd===6)d=new Date(d.getTime()-864e5);if(wd===0)d=new Date(d.getTime()-2*864e5);
       if(d<k)d=k;
       setItem(it.key,{due:ymd(d)},true);n++;
@@ -1718,7 +1939,7 @@ function taskList(){
   for(const s of sections)for(const g of s.groups)for(const it of g.items){
     const v=itm(it.key);if(v.na)continue;
     const addon=it.key.startsWith('addon:')?ADDONS.find(a=>a.tag===it.tag):null;
-    const notes=[it.desc,v.note&&('Note: '+v.note),v.link&&('Proof: '+safeUrl(v.link)),it.tag&&('Tag: '+it.tag),'From the Pipeline Checklist Builder — '+s.name+' · '+g.name+' · item '+it.n].filter(Boolean).join('\n');
+    const ph=phaseOf(s.key);const notes=[it.desc,ph&&('Phase: '+ph),!v.done&&v.pct&&('Progress: '+v.pct+'%'),v.note&&('Note: '+v.note),v.link&&('Proof: '+safeUrl(v.link)),it.tag&&('Tag: '+it.tag),'From the Pipeline Checklist Builder — '+s.name+' · '+g.name+' · item '+it.n].filter(Boolean).join('\n');
     out.push({key:it.key,name:(addon?addon.name+' — ':'')+it.title,tasklist_name:'Checklist · '+s.name,pipeline:null,owner_name:pushOwner(it)||null,end_date:v.due||null,done:!!v.done,notes});
   }
   return out;
@@ -1856,7 +2077,7 @@ function zChecks(D){
   const nameM=(arr,re,...f)=>arr.map(x=>nm(x,...f)).filter(n=>re.test(n));
   const out=[],add=(key,ev,miss)=>out.push({key,ev:ev||null,miss:ev?null:miss});
   const c=D.cats.length;
-  add('lead:L2',c>=3?`${c} job categories: ${list(D.catNames)}`:null,'fewer than 3 job categories');
+  add('pre:X7',c>=3?`${c} job categories: ${list(D.catNames)}`:null,'fewer than 3 job categories');
   const pj=catM(/project/i);add('lead:L3',pj.length?`project category ${list(pj)}`:null,'no category named “Project”');
   add('lead:L12',D.notif.length?`${D.notif.length} customer notifications`:null,D.read.notif?'no customer notifications':'couldn’t read notifications');
   const ins=catM(/inspect|retail|estimate/i);add('insp:I1',ins.length?`inspection flow in ${list(ins)}`:null,'no inspection / retail category');
@@ -1891,7 +2112,7 @@ function drawZRes(){
 
 /* ---------- team item editor (versions) ---------- */
 let DRAFT=null;
-const RESPS=[PM,SA,BOTH];
+const RESPS=[PM,SA,BOTH,TBD];
 async function openEditor(){
   if(!isTeam())return openSignIn({then:openEditor});
   modal(`<h3 id="moTitle">Edit checklist items</h3><p class="sub">Loading…</p>`,{wide:true});
@@ -2033,11 +2254,11 @@ async function saveFile(blob,filename,label){
   }
 }
 const safeName=()=>(state.customer||'Customer').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_')||'Customer';
-function viewOf(k){const v=itm(k);return {done:!!v.done&&!v.na,na:!!v.na,naWhy:v.naWhy,note:v.note,link:v.link?safeUrl(v.link):'',due:v.due,by:v.doneBy,doneAt:v.doneAt};}
+function viewOf(k){const v=itm(k);return {done:!!v.done&&!v.na,na:!!v.na,naWhy:v.naWhy,pct:v.pct,note:v.note,link:v.link?safeUrl(v.link):'',due:v.due,by:v.doneBy,doneAt:v.doneAt};}
 function tableRows(){
-  const rows=[['Pipeline','Group','#','Tag','Item','Description','Responsible','Owner','Due by','Status','N/A reason','Note','Proof link','Ticked by','Ticked on','Assumed']];
+  const rows=[['Pipeline','Phase','Group','#','Tag','Item','Description','Responsible','Owner','Due by','Status','Progress %','N/A reason','Note','Proof link','Ticked by','Ticked on','Assumed']];
   for(const s of sections)for(const g of s.groups)for(const it of g.items){const v=itm(it.key);
-    rows.push([s.name,g.name,it.n,it.tag||'',it.title,it.desc,it.resp,ownerOf(it),v.due||'',v.na?'N/A':(v.done?'Done':(isOver(it)?'Overdue':'Open')),v.naWhy||'',v.note||'',v.link?safeUrl(v.link):'',v.done?(v.doneBy||''):'',v.done&&v.doneAt?String(v.doneAt).slice(0,10):'',it.assumed?'Yes':'']);}
+    rows.push([s.name,phaseOf(s.key),g.name,it.n,it.tag||'',it.title,it.desc,it.resp,ownerOf(it),v.due||'',v.na?'N/A':(v.done?'Done':(isOver(it)?'Overdue':'Open')),v.done?'100':(v.pct||''),v.naWhy||'',v.note||'',v.link?safeUrl(v.link):'',v.done?(v.doneBy||''):'',v.done&&v.doneAt?String(v.doneAt).slice(0,10):'',it.assumed?'Yes':'']);}
   return rows;
 }
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('Couldn’t load '+src));document.head.appendChild(s);});}
@@ -2047,7 +2268,7 @@ async function doExport(kind){
   try{
     if(kind==='word'||kind==='wordc'){
       if(typeof JSZip==='undefined'){toast('Word export could not load. Check your connection and reload.');return;}
-      const files=docxFiles(state,{customer:kind==='wordc',sections,view:viewOf,owner:ownerOf,team:state.team,project:state.project});
+      const files=docxFiles(state,{customer:kind==='wordc',sections,view:viewOf,owner:ownerOf,team:state.team,project:state.project,phases:phaseStats(),window:goWindow()});
       const z=new JSZip();for(const k in files)z.file(k,files[k]);
       const blob=await z.generateAsync({type:'blob',compression:'DEFLATE'});
       await saveFile(blob,`${safeName()}_${kind==='wordc'?'Onboarding_Plan':'Pipeline_Checklist'}.docx`,'to Word');
@@ -2057,10 +2278,11 @@ async function doExport(kind){
     }else if(kind==='xlsx'){
       if(typeof XLSX==='undefined'){toast('Loading Excel export…');await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');}
       const wb=XLSX.utils.book_new();
-      const ws=XLSX.utils.aoa_to_sheet(tableRows());ws['!cols']=[18,16,5,12,40,60,12,18,11,9,24,40,30,16,11,8].map(w=>({wch:w}));ws['!autofilter']={ref:ws['!ref']};
+      const ws=XLSX.utils.aoa_to_sheet(tableRows());ws['!cols']=[18,14,16,5,12,40,60,12,18,11,9,9,24,40,30,16,11,8].map(w=>({wch:w}));ws['!autofilter']={ref:ws['!ref']};
       XLSX.utils.book_append_sheet(wb,ws,'Checklist');
       const t=state.team,eo=effectiveAddons(state).on;
-      const prof=[['Question','Answer']].concat(QUESTIONS.map(q=>[q.label,listOf(state.answers[q.id]).join(', ')])).concat([[],['Add-ons',ADDONS.filter(a=>eo[a.id]).map(a=>a.id+' '+a.name).join(', ')],['PM',t.pm],['SA / BA',t.sa],['Kick-off',t.kickoff],['Target go-live',t.golive],['Project',state.project?state.project.name:'']]);
+      const prof=[['Question','Answer']].concat(shownQs(state.answers).map(q=>[q.label,fmtAns(q,state.answers[q.id])])).concat([[],['Add-ons',ADDONS.filter(a=>eo[a.id]).map(a=>a.id+' '+a.name).join(', ')],['PM',t.pm],['SA / BA',t.sa],['Kick-off',t.kickoff],['Target go-live',t.golive],['Go-live window',goWindow().txt],['Project',state.project?state.project.name:'']])
+        .concat(state.phases.length?[[],['Phase','Pipelines','Target date','Progress','Status']].concat(phaseStats().map(p=>[p.name,p.pipes,p.due,p.pctTxt,p.status])):[]);
       const ws2=XLSX.utils.aoa_to_sheet(prof);ws2['!cols']=[{wch:44},{wch:60}];XLSX.utils.book_append_sheet(wb,ws2,'Profile');
       const out=XLSX.write(wb,{bookType:'xlsx',type:'array'});
       await saveFile(new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),`${safeName()}_Pipeline_Checklist.xlsx`,'to Excel');
@@ -2108,7 +2330,7 @@ function demoApi(action,b){
   }
   return Promise.reject(new Error('unknown action'));
 }
-window.__pcb={get state(){return state;},get CUR(){return CUR;},get sections(){return sections;},get SUG(){return SUG;},set SUG(v){SUG=v;},get VIEW(){return VIEW;},DDB,api,openChecklist,newChecklist,renderAll,renderChecklist,flushSave,doSaveNow,taskList,fillDates,zChecks,bpToAnswers,applyLinked,mergeStates,tableRows,progress,itm,setItem,get KEYMAP(){return KEYMAP;},get TPL(){return TPL;},latestV,openPush,openEditor,openTplDiff,openList,openZuper,doExport,docxView:viewOf};
+window.__pcb={get state(){return state;},get CUR(){return CUR;},get sections(){return sections;},get SUG(){return SUG;},set SUG(v){SUG=v;},get VIEW(){return VIEW;},DDB,api,openChecklist,newChecklist,renderAll,renderChecklist,flushSave,doSaveNow,taskList,fillDates,zChecks,bpToAnswers,applyLinked,mergeStates,tableRows,progress,itm,setItem,get KEYMAP(){return KEYMAP;},get TPL(){return TPL;},latestV,openPush,openEditor,openTplDiff,openList,openZuper,doExport,docxView:viewOf,phaseStats,goWindow,shownQs,leftQs,normState,docxFiles,ctxFor};
 
 /* ---------- boot ---------- */
 function barH(){document.documentElement.style.setProperty('--barh',($('bar').offsetHeight||110)+'px');}
