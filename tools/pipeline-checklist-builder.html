@@ -108,6 +108,26 @@ h2{font-size:22px;margin:0;color:var(--ink);letter-spacing:-.01em}
 .pct-sum.off{color:var(--bad);font-weight:600}
 .qtext{width:100%;border:1px solid var(--rule-strong);border-radius:8px;padding:6px 10px;background:var(--surface);font:inherit;font-size:13px;color:var(--text);resize:vertical;min-height:40px}
 .unanswered b{color:var(--accent)}
+/* pre-discovery questionnaire */
+.pre-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pre-src{font-size:12px;color:var(--muted)}
+.pre-sum{font-size:13px;color:var(--muted);margin-top:10px}
+.pre-sum:empty{display:none}
+.pre-sum p{margin:4px 0}
+.pre-sum b{color:var(--text)}
+.pre-sum .conf{background:var(--accent-soft);border-radius:8px;padding:8px 10px;margin:8px 0;color:var(--text)}
+.pre-sum .conf .btn{margin-left:8px}
+.pre-form{margin-top:6px}
+.pre-form .pill{white-space:normal;text-align:left}
+.pre-form .q-l b{color:var(--faint);font-weight:700;margin-right:4px}
+.pre-form .qtext{min-height:34px}
+.pre-oth{margin-top:6px;max-width:420px}
+.from-pre{display:inline-block;margin-left:6px;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid currentColor;border-radius:999px;padding:0 6px;vertical-align:1px;line-height:16px;cursor:help}
+.pre-team{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--muted);margin:2px 0 12px}
+.pre-team:empty{display:none}
+.pre-team b{color:var(--text);font-weight:600}
+.it-note.pre{color:var(--text)}
+.it-note.pre::before{content:"Pre-discovery · ";color:var(--accent);font-weight:700}
 
 /* tag strip */
 .tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:14px;font-size:13px;color:var(--muted)}
@@ -392,6 +412,7 @@ body.mo-open .back-link{display:none!important}
     </div>
   </div>
   <input type="file" id="fileIn" accept=".json,application/json" hidden>
+  <input type="file" id="preIn" accept=".xlsx,.xls,.csv" hidden>
 </header>
 
 <main>
@@ -401,9 +422,22 @@ body.mo-open .back-link{display:none!important}
   </div>
   <div id="banners" class="no-print"></div>
 
+  <section class="step no-print" aria-labelledby="h-pre">
+    <div class="step-h"><span class="step-n">1</span><h2 id="h-pre">Pre-discovery questionnaire</h2></div>
+    <p class="lede">The <b>Roofing Pre Discovery</b> form the customer fills in before the kick-off meeting. Import the responses (in Microsoft Forms: <i>Responses → Open results in Excel</i>), or type the answers in. They fill the customer profile and add the customer’s details to the items they concern. Profile answers you change by hand are kept.</p>
+    <div class="pre-bar">
+      <button class="btn primary" type="button" data-act="preimport">⬆ Import Forms responses (.xlsx)</button>
+      <button class="btn" type="button" data-act="pretoggle" id="preToggle" aria-expanded="false" aria-controls="preForm">Type the answers in</button>
+      <button class="btn quiet" type="button" data-act="preclear" id="preClear" hidden>Clear</button>
+      <span class="pre-src" id="preSrc"></span>
+    </div>
+    <div class="pre-sum" id="preSum"></div>
+    <div class="qs pre-form" id="preForm" hidden></div>
+  </section>
+
   <section class="step no-print" aria-labelledby="h-prof">
-    <div class="step-h"><span class="step-n">1</span><h2 id="h-prof">Customer profile</h2></div>
-    <p class="lede">Answer during discovery. Each answer decides which items appear in the checklist below. Click a selected answer again to clear it. Pick <b>Not sure</b> to build now and confirm later — the checklist assumes the answer that includes more items, and marks them.</p>
+    <div class="step-h"><span class="step-n">2</span><h2 id="h-prof">Customer profile</h2></div>
+    <p class="lede">Answer during discovery. Answers marked <span class="from-pre">pre-discovery</span> came from the questionnaire — confirm them on the kick-off call. Each answer decides which items appear in the checklist below. Click a selected answer again to clear it. Pick <b>Not sure</b> to build now and confirm later — the checklist assumes the answer that includes more items, and marks them.</p>
     <div class="presets" id="presets"></div>
     <div class="qs" id="qs"></div>
     <div class="unanswered" id="unans"></div>
@@ -411,7 +445,7 @@ body.mo-open .back-link{display:none!important}
   </section>
 
   <section class="step no-print" aria-labelledby="h-ao">
-    <div class="step-h"><span class="step-n">2</span><h2 id="h-ao">Add-on checklists</h2></div>
+    <div class="step-h"><span class="step-n">3</span><h2 id="h-ao">Add-on checklists</h2></div>
     <p class="lede">The profile turns add-ons on automatically. Click a card to add or remove one by hand.</p>
     <div class="addons" id="addons"></div>
     <div class="refs" id="refs"></div>
@@ -419,7 +453,7 @@ body.mo-open .back-link{display:none!important}
   </section>
 
   <section class="step no-print" aria-labelledby="h-team">
-    <div class="step-h"><span class="step-n">3</span><h2 id="h-team">Team &amp; timeline</h2></div>
+    <div class="step-h"><span class="step-n">4</span><h2 id="h-team">Team &amp; timeline</h2></div>
     <p class="lede">Name the people behind the PM and SA / BA roles so every item has an owner, and set the dates to spread due dates across the pipelines. Then split the work into phases so everyone can see where each phase stands and whether go-live will land within ±10 days of the target.</p>
     <div class="team">
       <label>Project manager (PM)<input id="tPm" list="peopleList" autocomplete="off" placeholder="Name"></label>
@@ -427,6 +461,7 @@ body.mo-open .back-link{display:none!important}
       <label>Kick-off date<input id="tKick" type="date"></label>
       <label>Target go-live<input id="tLive" type="date"></label>
     </div>
+    <div class="pre-team" id="preTeam"></div>
     <div class="team-act">
       <button class="btn" id="autoDates" type="button">Fill due dates</button>
       <label class="chk" style="margin:0"><input type="checkbox" id="autoOver"> Replace dates already set</label>
@@ -437,7 +472,7 @@ body.mo-open .back-link{display:none!important}
   </section>
 
   <section class="step" aria-labelledby="h-cl">
-    <div class="step-h no-print"><span class="step-n">4</span><h2 id="h-cl">Checklist</h2></div>
+    <div class="step-h no-print"><span class="step-n">5</span><h2 id="h-cl">Checklist</h2></div>
     <p class="lede no-print" id="cl-lede">Tick an item only after it is tested in the customer’s account. Add-on items sit inside the pipeline they belong to, marked with their tag. Open <b>⋯</b> on a row to mark it N/A, add a note or proof link, or change its owner. Press <kbd>?</kbd> for keyboard shortcuts.</p>
     <div class="tools no-print" id="tools">
       <input type="search" id="fq" placeholder="Search items  ( / )" aria-label="Search items">
@@ -824,6 +859,191 @@ function ctxFor(state) {
     mfrs: txt(a.q20),
   };
 }
+
+/* ---------- PRE-DISCOVERY QUESTIONNAIRE ----------
+   The “Roofing Pre Discovery” Microsoft Form the customer fills in before the kick-off meeting.
+   Its answers fill the customer profile (preToProfile) and add the customer’s own details to
+   the items they concern (PRE_NOTES). n = question number on the form; type: text | one
+   (single choice) | multi; other = the form has an “Other” box (its text is kept with the
+   picks); m = matches the question’s column in the Forms Excel export (“Open results in Excel”). */
+const PRE_GRPS = ['Contacts & team', 'The business', 'Leads', 'Operations & systems', 'Location & phone'];
+const PRE_QS = [
+  { id: 'p1', n: 1, g: 0, label: 'Primary contact(s) — name and email', type: 'text', m: /primary contact/i },
+  { id: 'p2', n: 2, g: 0, label: 'Weekly meeting — day and time (time zone)', type: 'text', m: /weekly meeting/i },
+  { id: 'p4', n: 4, g: 0, label: 'Users of Zuper — estimators, office, schedulers, crews…', type: 'text', m: /breakdown of the users/i },
+  { id: 'p5', n: 5, g: 0, label: 'Key decision maker', type: 'text', m: /key decision/i },
+  { id: 'p6', n: 6, g: 0, label: 'Customer’s project manager', type: 'text', m: /project manager/i },
+  { id: 'p7', n: 7, g: 0, label: 'Back-office champion', type: 'text', m: /back\s*-?\s*office champion/i },
+  { id: 'p8', n: 8, g: 0, label: 'Sales rep champion', type: 'text', m: /sales rep champion/i },
+  { id: 'p3', n: 3, g: 1, label: 'Segments besides residential roofing (B2C)', type: 'multi', other: true, opts: ['Commercial Roofing', 'Industrial Roofing'], m: /other segments/i },
+  { id: 'p10', n: 10, g: 1, label: 'Insurance jobs?', type: 'one', opts: ['Yes', 'No'], m: /insurance jobs/i },
+  { id: 'p11', n: 11, g: 1, label: 'Share of jobs that are insurance', type: 'one', opts: ['10% - 20%', '20% - 50%', '50% - 75%', '100%'], m: /%.*insurance|insurance based/i },
+  { id: 'p12', n: 12, g: 1, label: 'Other services (besides roofing, gutters, siding)', type: 'multi', other: true, opts: ['Emergency Leak Repairs', 'Snow Removal', 'Roof Rejuvenation', 'Painting', 'Lighting', 'Fencing', 'Soffit/Fascia', 'Doors/Windows'], m: /other services/i },
+  { id: 'p13', n: 13, g: 1, label: 'Typical job workflow — their comments', type: 'text', m: /typical roofing job workflow|start to finish/i },
+  { id: 'p17', n: 17, g: 1, label: 'Roofing materials', type: 'multi', opts: ['Asphalt Shingles', 'Tile/Slate', 'Metal Roofing', 'Flat Roofing (e.g., TPO,EPDM)'], m: /roofing materials/i },
+  { id: 'p18', n: 18, g: 1, label: 'How they estimate project cost', type: 'one', other: true, opts: ['We estimate based on the square footage (price per sq. ft.)', 'We provide estimates based on materials, labor, and other project-specific costs', 'We use a combination of both methods'], m: /estimate the project cost/i },
+  { id: 'p19', n: 19, g: 1, label: 'Material manufacturers', type: 'multi', other: true, opts: ['GAF Lifetime Roofing System', 'Owens Corning Total Protection Roofing System', 'IKO Pro4™ Roofing System', 'CertainTeed Integrity Roofing System®', 'Atlas Signature Select® Roofing System', 'BP Weather-Tite Shingle System', 'Tamko', 'Malarkey'], m: /manufacturers/i },
+  { id: 'p14', n: 14, g: 2, label: 'Qualify leads before scheduling an inspection?', type: 'one', opts: ['Yes - All leads will be qualified', 'I qualify some leads', 'No, all leads go directly to inspection without qualification'], m: /qualify your leads/i },
+  { id: 'p15', n: 15, g: 2, label: 'Lead sources used today', type: 'multi', other: true, opts: ['Angi', 'Thumbtack', 'Networks', 'Google Reserve', 'Google LSA', 'Meta Ads', 'Instant Estimate/ Website Widget', 'NA'], m: /lead sources/i },
+  { id: 'p9', n: 9, g: 3, label: 'Roofing CRM used today', type: 'text', m: /roofing crm|crm,? do you/i },
+  { id: 'p16', n: 16, g: 3, label: 'Checklists, forms and inspection templates used', type: 'multi', other: true, opts: ['Safety Checklist', 'Roof Inspection Report', 'Post installation inspection form'], m: /checklists, forms|inspection templates/i },
+  { id: 'p20', n: 20, g: 3, label: 'Inventory & procurement of material', type: 'one', other: true, opts: ['Manual tracking (e.g., spreadsheets)', 'Dedicated inventory software', 'Supplier-managed inventory'], m: /inventory and procurement/i },
+  { id: 'p21', n: 21, g: 3, label: 'Systems for inventory, financials and other processes', type: 'multi', other: true, opts: ['Zoho Inventory', 'inFlow Inventory'], m: /system\(?s\)?.*(inventory|financials)|financials and other/i },
+  { id: 'p22', n: 22, g: 3, label: 'Suppliers they buy from', type: 'multi', other: true, opts: ['ABC', 'SRS', 'QXO'], m: /suppliers do you|which suppliers/i },
+  { id: 'p23', n: 23, g: 3, label: 'Estimates and proposals today', type: 'one', other: true, opts: ['CRM', 'Manual (spreadsheets,paper)'], m: /estimates and proposals/i },
+  { id: 'p24', n: 24, g: 3, label: 'Financing for their customers', type: 'one', other: true, opts: ['Financing through third-party', 'In-house financing', 'We do not provide Financing support'], m: /financing/i },
+  { id: 'p25', n: 25, g: 3, label: 'How permits are managed', type: 'multi', other: true, opts: ['Apply for permits before starting installation', 'Wait for permit approval before scheduling installation', 'Site inspection required before starting work'], m: /permits/i },
+  { id: 'p26', n: 26, g: 3, label: 'Crew safety procedures & compliance', type: 'multi', other: true, opts: ['local regulations you must comply with', 'Standard (OSHA or other) forms you are required to support'], m: /safety/i },
+  { id: 'p27', n: 27, g: 4, label: 'Cities the crews work in', type: 'text', m: /cities/i },
+  { id: 'p28', n: 28, g: 4, label: 'Google Business listing — name and location', type: 'text', m: /google business/i },
+  { id: 'p29', n: 29, g: 4, label: 'Area code for the Zuper Connect number', type: 'text', m: /area code/i },
+];
+const PRE_BY = Object.fromEntries(PRE_QS.map(q => [q.id, q]));
+const preList = a => listOf(a).map(s => String(s == null ? '' : s).trim()).filter(Boolean);
+const fmtPre = a => preList(a).join(', ');
+const preCount = p => PRE_QS.filter(q => fmtPre((p || {})[q.id])).length;
+const normO = s => String(s).toLowerCase().replace(/[^a-z0-9%]/g, '');
+function matchOpt(q, v) {
+  const n = normO(v); if (!n) return v;
+  return (q.opts || []).find(o => { const m = normO(o); return m === n || (n.length >= 5 && (m.startsWith(n) || n.startsWith(m))); }) || v;
+}
+/* one cell of the Forms export → an answer (multi-choice picks are separated by “;”) */
+function parsePreVal(q, v) {
+  if (v == null) return undefined;
+  const s = String(v).trim().replace(/;+$/, '').trim(); if (!s) return undefined;
+  if (q.type === 'text') return s;
+  if (q.type === 'one') return matchOpt(q, s);
+  return [...new Set(s.split(';').map(x => x.trim()).filter(Boolean).map(x => matchOpt(q, x)))];
+}
+/* rows = the first sheet of the Forms export as arrays (row 0 = question headers) */
+function parsePreSheet(rows) {
+  const head = ((rows || [])[0] || []).map(h => String(h == null ? '' : h).replace(/\s+/g, ' ').trim());
+  const col = {}, used = new Set();
+  for (const q of PRE_QS) { const i = head.findIndex((h, j) => !used.has(j) && q.m.test(h)); if (i >= 0) { col[q.id] = i; used.add(i); } }
+  const at = re => head.findIndex(h => re.test(h));
+  const ci = { done: at(/^completion time$/i), email: at(/^email$/i), name: at(/^name$/i) };
+  const resp = [];
+  (rows || []).slice(1).forEach((r, ri) => {
+    if (!r || !r.some(c => String(c == null ? '' : c).trim())) return;
+    const p = {};
+    for (const q of PRE_QS) if (col[q.id] !== undefined) { const v = parsePreVal(q, r[col[q.id]]); if (v !== undefined && (!Array.isArray(v) || v.length)) p[q.id] = v; }
+    const who = [ci.name >= 0 && r[ci.name], ci.email >= 0 && r[ci.email]].map(x => String(x || '').trim()).filter(x => x && !/^anonymous$/i.test(x)).join(' · ');
+    resp.push({ row: ri + 2, pre: p, completed: ci.done >= 0 ? String(r[ci.done] || '').trim() : '', who: who || fmtPre(p.p1) });
+  });
+  return { cols: Object.keys(col).length, missing: PRE_QS.filter(q => col[q.id] === undefined).map(q => q.n), resp };
+}
+/* questionnaire answers → profile answers. full = a whole response was imported, so a blank
+   multi-choice answer means “none ticked”. why[k] says which answers it came from. */
+function preToProfile(p, full) {
+  p = p || {};
+  const out = {}, why = {};
+  const L = id => preList(p[id]), T = id => fmtPre(p[id]);
+  const has = (id, re) => L(id).some(v => re.test(v));
+  const said = (...ids) => ids.filter(id => T(id)).map(id => `Q${PRE_BY[id].n}: ${T(id)}`).join(' · ');
+  const set = (k, v, w) => { out[k] = v; why[k] = w; };
+  const segs = L('p3'), com = has('p3', /commercial|industrial/i);
+  if (segs.length || full) set('q1', com ? 'Both' : 'Residential', segs.length ? said('p3') + (com ? ' — plus residential roofing; pick Commercial if they do no retail at all' : '') : 'Q3: no other segment ticked — residential roofing only');
+  const oth = L('p12');
+  if (oth.length || full) {
+    const l = ['Roofing'];
+    if (has('p12', /door|window/i)) l.push('Windows & Doors');
+    if (oth.some(v => !/door|window|leak|repair|rejuvenation/i.test(v))) l.push('Other exterior');
+    set('q2', l, (oth.length ? said('p12') : 'Q12: no other service ticked') + ' — the form doesn’t ask about Siding or Gutters: add them if the customer offers them');
+  }
+  if (has('p12', /leak|repair/i)) set('q13', 'Yes', said('p12'));
+  const yn = T('p10'), band = T('p11');
+  if (yn || band) {
+    const r = band.match(/(\d+)\s*%?\s*-\s*(\d+)/), mid = r ? Math.round((+r[1] + +r[2]) / 2) : /100/.test(band) ? 100 : null;
+    const ins = /^no/i.test(yn) ? 0 : mid;
+    if (ins == null) set('q19', NOT_SURE, said('p10') + ' — no % given');
+    else set('q19', com && ins < 100 ? { ins } : { res: 100 - ins, ins, com: 0 },
+      said('p10', 'p11') + (ins && ins < 100 ? ` → ${ins}% (middle of the range — confirm)` : '') + (com && ins < 100 ? ' — the form doesn’t ask the commercial share: fill in residential and commercial %' : ''));
+  }
+  const mats = L('p17');
+  if (mats.length) {
+    const r = [];
+    for (const v of mats) { if (/asphalt|shingle/i.test(v)) r.push('Asphalt shingle'); if (/metal/i.test(v)) r.push('Metal'); if (/tile/i.test(v)) r.push('Tile'); if (/flat|tpo|epdm/i.test(v)) r.push('Flat (TPO / EPDM)'); if (/slate|cedar/i.test(v)) r.push('Slate / cedar'); }
+    if (r.length) set('q5', [...new Set(r)], said('p17'));
+  }
+  const srcAll = L('p15'), srcs = srcAll.filter(v => !/^n\/?a$/i.test(v));
+  if (srcs.some(v => /angi|thumbtack|network|google|meta|facebook|modernize|homeadvisor|yelp|porch|ghl/i.test(v))) set('q6', 'Yes', said('p15'));
+  else if (srcAll.length && srcs.every(v => /instant estimate|widget|website|referral/i.test(v))) set('q6', 'No', said('p15'));
+  const qu = T('p14');
+  if (qu) {
+    const all = /^yes|all leads will/i.test(qu), some = /some/i.test(qu);
+    set('q22', all ? 'Yes' : 'No', said('p14'));
+    set('q23', all ? 'All leads are qualified before an inspection is scheduled (pre-discovery Q14).' : some ? 'Some leads are qualified (pre-discovery Q14) — map which sources skip qualification.' : 'No leads are qualified — every lead goes straight to inspection (pre-discovery Q14).', said('p14'));
+  }
+  const fin = L('p24'), finT = fin.join(' ');
+  if (fin.length) {
+    if (fin.every(v => /do not|don.?t|no financing/i.test(v))) set('q12', 'No', said('p24'));
+    else {
+      set('q12', 'Yes', said('p24'));
+      if (/wisetack/i.test(finT)) set('q21', 'Yes — Wisetack', said('p24'));
+      else if (/in-?\s?house/i.test(finT) && !/third/i.test(finT)) set('q21', 'No — custom financing', said('p24'));
+    }
+  }
+  const crm = T('p9');
+  if (crm) { const l = []; if (/company\s?cam/i.test(crm)) l.push('CompanyCam'); if (/job\s?nimbus/i.test(crm)) l.push('JobNimbus'); if (/accu\s?lynx/i.test(crm)) l.push('AccuLynx'); if (l.length) set('q9', l, said('p9')); }
+  const sup = L('p22'), noneRe = /^(none|n\/?a|no)$/i;
+  if (sup.length) {
+    let l = [...new Set(sup.map(v => /qxo|beacon/i.test(v) ? 'QXO (Beacon)' : /^srs/i.test(v) ? 'SRS' : /^abc/i.test(v) ? 'ABC' : noneRe.test(v) ? 'None' : 'Local suppliers'))];
+    if (l.length > 1) l = l.filter(x => x !== 'None');
+    set('q10', l, said('p22'));
+  }
+  const local = sup.filter(v => !/qxo|beacon|^srs|^abc/i.test(v) && !noneRe.test(v)), mf = L('p19');
+  if (local.length || mf.length) set('q20', [local.length && 'Local suppliers: ' + local.join(', '), mf.length && 'Manufacturers: ' + mf.join(', ')].filter(Boolean).join('; '), said('p22', 'p19'));
+  if (L('p25').length) set('q17', 'Yes', said('p25'));
+  return { answers: out, why };
+}
+/* the customer's own details shown on the items they concern ('section:item' keys) */
+const PRE_NOTES = {
+  'pre:X1': P => P.t('p29') && 'Area code for the Connect number: ' + P.t('p29'),
+  'pre:X2': P => P.j(P.t('p28') && 'Business: ' + P.t('p28'), P.t('p27') && 'service area: ' + P.t('p27')),
+  'pre:X3': P => P.t('p28') && 'Google Business listing for the Reputation agent: ' + P.t('p28'),
+  'pre:X8': P => P.j(P.t('p27') && 'Service areas: ' + P.t('p27'), P.t('p28') && 'Google listing: ' + P.t('p28')),
+  'pre:X9': P => P.t('p4') && 'Users: ' + P.t('p4'),
+  'pre:X10': P => P.j(P.t('p9') && 'Current CRM: ' + P.t('p9'), P.t('p21') && 'inventory / finance systems: ' + P.t('p21'), P.t('p22') && 'suppliers: ' + P.t('p22')),
+  'lead:L3': P => P.t('p13') && 'Their comments on the workflow: ' + P.t('p13'),
+  'lead:L5': P => P.t('p15') && 'Lead sources today: ' + P.t('p15'),
+  'lead:L6': P => P.has('p15', /instant estimate|widget/i) && 'Already uses an Instant Estimate / website widget',
+  'lead:L7': P => P.t('p15') && 'Lead sources today: ' + P.t('p15'),
+  'lead:L9': P => P.t('p14') && 'Today: ' + P.t('p14'),
+  'lead:L13': P => P.t('p9') && 'Current CRM: ' + P.t('p9'),
+  'lead:L15': P => P.t('p7') && 'Back-office champion (trained first): ' + P.t('p7'),
+  'insp:I2': P => { const f = P.l('p16').filter(v => !/safety/i.test(v)); return f.length ? 'Their forms to rebuild: ' + f.join(', ') : ''; },
+  'insp:I4': P => P.t('p22') && 'Suppliers: ' + P.t('p22'),
+  'insp:I5': P => P.j(P.t('p19') && 'Manufacturers: ' + P.t('p19'), P.t('p22') && 'suppliers: ' + P.t('p22')),
+  'insp:I6': P => P.t('p18') && 'Estimating today: ' + P.t('p18'),
+  'insp:I12': P => P.j(P.t('p23') && 'Quotes today: ' + P.t('p23'), P.t('p9') && 'CRM: ' + P.t('p9')),
+  'insp:I14': P => P.t('p8') && 'Sales rep champion (test-drives first): ' + P.t('p8'),
+  'insp:I17': P => P.t('p24') && 'Financing today: ' + P.t('p24'),
+  'prod:P1': P => P.t('p4') && 'Users: ' + P.t('p4'),
+  'prod:P3': P => P.j(P.t('p20') && 'Inventory today: ' + P.t('p20'), P.t('p21') && 'systems: ' + P.t('p21')),
+  'prod:P7': P => P.has('p16', /post.?install/i) && 'They use a post-installation inspection form — rebuild it here',
+  'rev:R7': P => P.t('p28') && 'Google review requests for: ' + P.t('p28'),
+  'rev:R10': P => P.t('p7') && 'Back-office champion: ' + P.t('p7'),
+  'golive:G1': P => P.t('p5') && 'Signs off: ' + P.t('p5') + ' (key decision maker)',
+  'golive:G3': P => P.t('p8') && 'Pilot with the sales rep champion: ' + P.t('p8'),
+  'golive:G5': P => P.j(P.t('p6') && 'Customer PM: ' + P.t('p6'), P.t('p1') && 'contacts: ' + P.t('p1')),
+  'addon:A2': P => P.has('p12', /leak|emergency/i) && 'Offers emergency leak repairs',
+  'addon:F8': P => P.t('p3') && 'Segments: ' + P.t('p3'),
+  'addon:G1': P => P.t('p25') && 'Permits today: ' + P.t('p25'),
+  'addon:G2': P => P.t('p27') && 'Jurisdictions (cities worked in): ' + P.t('p27'),
+  'addon:H5': P => P.j(P.has('p16', /safety/i) && 'They have their own safety checklist', P.t('p26') && 'compliance: ' + P.t('p26')),
+  'addon:I1': P => P.t('p11') && 'Insurance share: ' + P.t('p11'),
+};
+function preNote(key, pre) {
+  const f = PRE_NOTES[key]; if (!f || !pre) return '';
+  const P = { t: id => fmtPre(pre[id]), l: id => preList(pre[id]), has: (id, re) => preList(pre[id]).some(v => re.test(v)), j: (...a) => a.filter(Boolean).join('; ') };
+  const s = f(P) || '';
+  return s ? s[0].toUpperCase() + s.slice(1) : '';
+}
+/* the customer's people, for the team step and the Word header */
+function preTeam(pre) {
+  pre = pre || {};
+  return [['Decision maker', 'p5'], ['Customer PM', 'p6'], ['Back-office champion', 'p7'], ['Sales rep champion', 'p8'], ['Weekly meeting', 'p2'], ['Contacts', 'p1']].map(([l, id]) => [l, fmtPre(pre[id])]).filter(x => x[1]);
+}
 /* returns pipeline sections with add-on items merged in:
    {key, name, done, groups:[{name, items:[{key,n,tag,title,desc,resp}]}]} */
 /* tpl = the team's edits to the items (a saved version, see the editor), or null for the
@@ -843,7 +1063,7 @@ function buildSections(state, tpl, opts) {
     const o = tItems[key] || {};
     const base = typeof it[3] === 'function' ? it[3](ctx) : it[3];
     return { key, tag, title: o.title || it[2], desc: o.desc != null && o.desc !== '' ? fillDesc(o.desc, ctx) : base, resp: o.resp || it[4],
-      hidden: !!o.hidden, edited: !!(o.title || o.desc || o.resp), assumed: !!(tag && assumed.has(tag)), dyn: typeof it[3] === 'function' };
+      hidden: !!o.hidden, edited: !!(o.title || o.desc || o.resp), assumed: !!(tag && assumed.has(tag)), dyn: typeof it[3] === 'function', pre: preNote(key, state.pre) };
   };
   // collect add-on items by pipeline
   const extra = {};
@@ -918,15 +1138,31 @@ function docxFiles(state, opts) {
   const today = new Date();
   const who = [team.pm && `Project manager: ${team.pm}`, team.sa && `Solutions / business analyst: ${team.sa}`, team.kickoff && `Kick-off ${fmtDate(team.kickoff)}`, team.golive && `Target go-live ${fmtDate(team.golive)}`, !CUSTV && opts.project && opts.project.name && `Project: ${opts.project.name}`].filter(Boolean).join('  ·  ');
   if (who) body += para(run(who, { b: 1, c: NAVY, sz: 18 }), '<w:spacing w:after="60"/>');
+  const ct = preTeam(state.pre).filter(x => x[0] !== 'Contacts').map(x => x[0] + ': ' + x[1]).join(' · ');
+  if (ct) body += para(run(ct, { c: NAVY, sz: 18 }), '<w:spacing w:after="60"/>');
   body += para(run(`Generated ${today.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}. ${CUSTV ? 'Each item is ticked once it has been tested in your Zuper account.' : 'Tick a box only after the item is tested in the customer’s account.'}`, { c: GREY }), '<w:pBdr><w:bottom w:val="single" w:color="C9D1DB" w:sz="6" w:space="6"/></w:pBdr><w:spacing w:after="200"/>');
 
+  // pre-discovery questionnaire (the customer's own answers before kick-off)
+  const pre = state.pre || {};
+  if (preCount(pre)) {
+    body += H1('Pre-discovery Questionnaire');
+    const pm = state.preMeta || {};
+    body += para(run(CUSTV ? 'Your answers to the Roofing Pre Discovery form, sent before the kick-off meeting. They set up the profile and the items below.' : `Roofing Pre Discovery form${pm.src ? ' — imported from ' + pm.src : ''}${pm.completed ? ', completed ' + pm.completed : ''}. It fills the Customer Profile; answers marked “pre-discovery” came from it.`, { i: 1, c: GREY, sz: 18 }), '<w:spacing w:after="100"/>');
+    const QW = [600, 4000, 5480];
+    let qrow = hdr(QW, ['Q', 'Question', 'Answer'], [1, 0, 0]);
+    for (const q of PRE_QS.slice().sort((a, b) => a.n - b.n)) {
+      const a = fmtPre(pre[q.id]);
+      qrow += tr(tc(QW[0], para(run(String(q.n), { c: GREY, sz: 18 }), CTR)) + tc(QW[1], para(run(q.label, { b: 1, sz: 18 }))) + tc(QW[2], para(run(a || '—', { sz: 18, c: a ? NAVY : '999999' }))));
+    }
+    body += tbl(QW, qrow);
+  }
   // profile summary
   body += H1('Customer Profile');
   const PW = [4200, 5880];
   let prow = hdr(PW, ['Question', 'Answer'], [0, 0]);
   for (const q of shownQs(state.answers)) {
-    const a = fmtAns(q, state.answers[q.id]);
-    prow += tr(tc(PW[0], para(run(q.label, { b: 1, sz: 18 }))) + tc(PW[1], para(run(a || 'Not answered', { sz: 18, c: a ? NAVY : '999999', i: !a })) ));
+    const a = fmtAns(q, state.answers[q.id]), fromPre = !CUSTV && a && (state.ansSrc || {})[q.id] === 'pre';
+    prow += tr(tc(PW[0], para(run(q.label, { b: 1, sz: 18 }))) + tc(PW[1], para(run(a || 'Not answered', { sz: 18, c: a ? NAVY : '999999', i: !a }) + (fromPre ? run('  pre-discovery', { c: ORANGE, sz: 14, b: 1 }) : '')) ));
   }
   body += tbl(PW, prow);
   if ((opts.phases || []).length || (opts.window && opts.window.txt)) {
@@ -966,6 +1202,7 @@ function docxFiles(state, opts) {
         const v = view(it.key), chk = !!v.done;
         const item = (it.tag ? run(it.tag + '  ', { b: 1, c: ORANGE, sz: 15 }) : '') + run(it.title, { b: 1, sz: 18, c: v.na ? '999999' : undefined }) + run(' — ' + it.desc, { sz: 18, c: v.na ? '999999' : undefined });
         let extraP = '';
+        if (it.pre && !v.na) extraP += para(run((CUSTV ? 'From your pre-discovery answers: ' : 'Pre-discovery: ') + it.pre, { c: NAVY, sz: 16 }));
         if (!CUSTV) {
           if (v.na) extraP += para(run('Not applicable' + (v.naWhy ? ': ' + v.naWhy : ''), { i: 1, c: GREY, sz: 16 }));
           if (!chk && !v.na && v.pct) extraP += para(run('Progress: ' + v.pct + '%', { b: 1, c: NAVY, sz: 16 }));
@@ -998,7 +1235,7 @@ function docxFiles(state, opts) {
     'word/footer1.xml': footer,
   };
 }
-if (typeof module !== 'undefined') module.exports = { QUESTIONS, CORE, ADDONS, computeTags, effectiveAddons, buildSections, docxFiles };
+if (typeof module !== 'undefined') module.exports = { QUESTIONS, CORE, ADDONS, computeTags, effectiveAddons, buildSections, docxFiles, PRE_QS, parsePreSheet, preToProfile, preNote };
 
 </script>
 <script>
@@ -1064,11 +1301,11 @@ const ovFor=v=>{const x=verOf(v);return x?x.ov:null;};
 function setTpl(t){if(t&&Array.isArray(t.versions)){TPL=t;ls.set(TPL_KEY,TPL);}}
 
 /* ---------- checklist state ---------- */
-function blank(){return {v:2,customer:'',answers:{},addonOverride:{},refs:{},built:false,items:{},
+function blank(){return {v:2,customer:'',answers:{},addonOverride:{},refs:{},built:false,items:{},pre:{},ansSrc:{},preMeta:null,
   team:{pm:'',sa:'',kickoff:'',golive:''},phases:[],project:null,pushedAt:null,tplVersion:latestV(),archived:false,metaAt:nowIso(),createdAt:nowIso()};}
 function normState(s){
   s=Object.assign(blank(),clone(s||{}));
-  ['answers','addonOverride','refs','items'].forEach(k=>{if(!s[k]||typeof s[k]!=='object'||Array.isArray(s[k]))s[k]={};});
+  ['answers','addonOverride','refs','items','pre','ansSrc'].forEach(k=>{if(!s[k]||typeof s[k]!=='object'||Array.isArray(s[k]))s[k]={};});
   s.team=Object.assign({pm:'',sa:'',kickoff:'',golive:''},s.team||{});
   // first-version state: checks{key:true}, due{key:date}
   if(s.checks||s.due){
@@ -1341,7 +1578,7 @@ function rebuild(){
   sections=ready()?buildSections(state,ovFor(state.tplVersion)):[];
   KEYMAP={};sections.forEach(s=>s.groups.forEach(g=>g.items.forEach(it=>{KEYMAP[it.key]=Object.assign(it,{sec:s,grp:g.name});})));
 }
-function renderAll(){rebuild();renderBar();renderBanners();renderPresets();renderProfile();renderMeta();renderAddons();renderTeam();renderChecklist();renderPeople();}
+function renderAll(){rebuild();renderBar();renderBanners();renderPresets();renderPre();renderProfile();renderMeta();renderAddons();renderTeam();renderChecklist();renderPeople();}
 function renderBar(){
   if(document.activeElement!==$('cust'))$('cust').value=state.customer||'';
   $('whoBtn').textContent=me()?'👤 '+me():'Set your name';
@@ -1388,14 +1625,16 @@ function qInput(q){
   return `<div class="pills" role="group" aria-labelledby="ql-${q.id}">${q.opts.concat([NOT_SURE]).map(o=>`<button type="button" class="pill${o===NOT_SURE?' unsure':''}" data-q="${q.id}" data-v="${esc(o)}" aria-pressed="${listOf(a).includes(o)}">${esc(o)}</button>`).join('')}</div>`;
 }
 function renderProfile(){
-  let g='';
+  let g='';const why=preToProfile(state.pre,preFull()).why;
   $('qs').innerHTML=shownQs(state.answers).map(q=>{
     const head=q.grp!==g?`<div class="q-grp">${esc(q.grp)}</div>`:'';g=q.grp;
-    return head+`<div class="q${q.follow?' follow':''}"><div class="q-l" id="ql-${q.id}">${q.follow?'↳ ':''}${esc(q.label)}${q.optional?' <i>(optional)</i>':''}${q.hint&&q.type!=='text'?`<small>${esc(q.hint)}</small>`:''}</div>${qInput(q)}</div>`;}).join('');
+    const fp=state.ansSrc[q.id]==='pre'&&isAns(q,state.answers[q.id])?`<span class="from-pre" title="${esc(why[q.id]||'From the pre-discovery questionnaire')}">pre-discovery</span>`:'';
+    return head+`<div class="q${q.follow?' follow':''}"><div class="q-l" id="ql-${q.id}">${q.follow?'↳ ':''}${esc(q.label)}${fp}${q.optional?' <i>(optional)</i>':''}${q.hint&&q.type!=='text'?`<small>${esc(q.hint)}</small>`:''}</div>${qInput(q)}</div>`;}).join('');
 }
 let pcT=null;
 function profileChanged(){touch(true);clearTimeout(pcT);pcT=setTimeout(()=>{renderMeta();renderAddons();renderTeam();renderChecklist();renderBanners();},250);}
 function renderMeta(){
+  renderPreSum();
   const sq=shownQs(state.answers),req=sq.filter(q=>!q.optional),n=leftQs(state.answers).length;
   const u=sq.filter(q=>isUnsure(state.answers[q.id])).length;
   $('unans').innerHTML=(n?`<b>${n} of ${req.length}</b> questions still to answer. The checklist is built once all are done.`:'All questions answered.')+(u?` <span class="assume">${u} NOT SURE</span>`:'');
@@ -1423,6 +1662,7 @@ function renderAddons(){
 function renderTeam(){
   const t=state.team,set=(id,v)=>{const el=$(id);if(document.activeElement!==el)el.value=v||'';};
   set('tPm',t.pm);set('tSa',t.sa);set('tKick',t.kickoff);set('tLive',t.golive);
+  const ct=preTeam(state.pre);$('preTeam').innerHTML=ct.length?'<span>From pre-discovery:</span>'+ct.map(([l,v])=>`<span>${esc(l)}: <b>${esc(v)}</b></span>`).join(''):'';
   $('autoDates').disabled=!ready()||!t.kickoff||!t.golive;
   renderPhases();
   $('autoNote').textContent=!ready()?'Build the checklist first.':(!t.kickoff||!t.golive?'Set both dates to fill due dates.':'Spreads open items from kick-off to go-live, pipeline by pipeline, on weekdays.');
@@ -1463,7 +1703,7 @@ function passF(it,f){
   }
 }
 function passQ(it){
-  if(VIEW.q){const q=VIEW.q.toLowerCase(),v=itm(it.key);if(!((it.title+' '+it.desc+' '+(it.tag||'')+' '+(v.note||'')+' '+ownerOf(it)+' '+it.n).toLowerCase().includes(q)))return false;}
+  if(VIEW.q){const q=VIEW.q.toLowerCase(),v=itm(it.key);if(!((it.title+' '+it.desc+' '+(it.pre||'')+' '+(it.tag||'')+' '+(v.note||'')+' '+ownerOf(it)+' '+it.n).toLowerCase().includes(q)))return false;}
   if(VIEW.own){
     if(VIEW.own==='@PM'){if(it.resp!==PM&&it.resp!==BOTH)return false;}
     else if(VIEW.own==='@SA'){if(it.resp!==SA&&it.resp!==BOTH)return false;}
@@ -1493,7 +1733,7 @@ function rowHtml(it){
       <input type="checkbox" class="cb" data-chk="${it.key}" ${c?'checked':''} ${na?'disabled':''} aria-label="${esc(it.title)}">
       <span class="it-n">${it.n}</span>
       <div class="it">${it.tag?`<span class="tag">${esc(it.tag)}</span>`:''}${it.assumed?'<span class="assume" title="On because a profile answer is Not sure">ASSUMED</span>':''}<span class="it-t">${esc(it.title)}</span> <span class="it-d">— ${esc(it.desc)}</span>${na?`<span class="flag na">N/A</span>`:''}${!c&&!na&&v.pct!=null&&v.pct!==''?`<span class="flag pc" title="Progress">${esc(v.pct)}%</span>`:''}${od?`<span class="flag od">Overdue</span>`:''}${fromCC?`<span class="flag cc" title="${esc(v.doneBy)}">✓ in Command Center</span>`:''}${links.length?`<span class="it-links no-print">${links.map(([l,f])=>`<a href="${f}" target="_blank" rel="noopener" title="Open ${esc(l)}">↗ ${esc(l)}</a>`).join('')}</span>`:''}
-        ${na&&v.naWhy?`<span class="it-note">Not applicable: ${esc(v.naWhy)}</span>`:''}${v.note?`<span class="it-note">📝 ${esc(v.note)}</span>`:''}${v.link?`<span class="it-note">🔗 <a href="${esc(safeUrl(v.link))}" target="_blank" rel="noopener">${esc(v.link)}</a></span>`:''}
+        ${na&&v.naWhy?`<span class="it-note">Not applicable: ${esc(v.naWhy)}</span>`:''}${it.pre&&!na?`<span class="it-note pre">${esc(it.pre)}</span>`:''}${v.note?`<span class="it-note">📝 ${esc(v.note)}</span>`:''}${v.link?`<span class="it-note">🔗 <a href="${esc(safeUrl(v.link))}" target="_blank" rel="noopener">${esc(v.link)}</a></span>`:''}
         ${sug&&!c&&!na?`<div class="sug no-print"><span>Found in the Zuper account: ${esc(sug)}</span><button type="button" data-sugok="${it.key}">Tick it</button><button type="button" data-sugno="${it.key}">Dismiss</button></div>`:''}</div>
       <div class="meta"><span class="resp">${esc(it.resp)}${own?`<small title="${esc(own)}">${esc(own)}</small>`:''}</span>
       <input type="date" class="due" data-due="${it.key}" value="${esc(v.due||'')}" aria-label="Due by: ${esc(it.title)}"></div>
@@ -1586,7 +1826,9 @@ document.addEventListener('click',e=>{
   const pd=e.target.closest('[data-phdel]');
   if(pd){state.phases=state.phases.filter(x=>x.id!==pd.dataset.phdel);renderPhases();renderPhStrip();touch(true);return;}
   const p=e.target.closest('.pill');
-  if(p){const q=p.dataset.q,v=p.dataset.v,Q=QUESTIONS.find(x=>x.id===q);
+  const pp=e.target.closest('[data-pre]');
+  if(pp){prePick(pp.dataset.pre,pp.dataset.pv);return;}
+  if(p){const q=p.dataset.q,v=p.dataset.v,Q=QUESTIONS.find(x=>x.id===q);delete state.ansSrc[q];
     if(Q.type==='pct'){if(isUnsure(state.answers[q]))delete state.answers[q];else state.answers[q]=NOT_SURE;}
     else if(Q.multi){let l=listOf(state.answers[q]);if(l.includes(v))l=l.filter(x=>x!==v);else l=(v==='None'||v===NOT_SURE)?[v]:l.filter(x=>x!=='None'&&x!==NOT_SURE).concat(v);if(l.length)state.answers[q]=l;else delete state.answers[q];}
     else if(state.answers[q]===v)delete state.answers[q];else state.answers[q]=v;
@@ -1624,11 +1866,12 @@ document.addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='cust'){state.customer=t.value;renderCounts();touch(true);return;}
   if(t.dataset.phf){const ph=state.phases.find(x=>x.id===t.closest('[data-ph]').dataset.ph);if(ph){ph[t.dataset.phf]=t.value;renderPhStrip();touch(true);}return;}
-  if(t.dataset.pq){const q=t.dataset.pq,m=Object.assign({},mixOf(state.answers[q]));if(t.value==='')delete m[t.dataset.pk];else m[t.dataset.pk]=Math.max(0,Math.min(100,+t.value||0));
+  if(t.dataset.pt||t.dataset.pother){preText(t);return;}
+  if(t.dataset.pq){const q=t.dataset.pq,m=Object.assign({},mixOf(state.answers[q]));delete state.ansSrc[q];if(t.value==='')delete m[t.dataset.pk];else m[t.dataset.pk]=Math.max(0,Math.min(100,+t.value||0));
     if(Object.keys(m).length)state.answers[q]=m;else delete state.answers[q];
     const sum=MIX.reduce((x,[k])=>x+(+m[k]||0),0),el=document.querySelector(`[data-psum="${q}"]`);if(el){el.textContent=sum?(sum===100?'Totals 100%':'Totals '+sum+'% — should be 100%'):'';el.classList.toggle('off',!!sum&&sum!==100);}
     profileChanged();return;}
-  if(t.dataset.tq){if(t.value.trim())state.answers[t.dataset.tq]=t.value;else delete state.answers[t.dataset.tq];profileChanged();return;}
+  if(t.dataset.tq){delete state.ansSrc[t.dataset.tq];if(t.value.trim())state.answers[t.dataset.tq]=t.value;else delete state.answers[t.dataset.tq];profileChanged();return;}
   if(t.dataset.ref){if(t.value)state.refs[t.dataset.ref]=t.value;else delete state.refs[t.dataset.ref];touch(true);return;}
   if(t.dataset.f&&t.dataset.k){let v=t.value;if(t.dataset.f==='pct'&&v!=='')v=String(Math.max(0,Math.min(100,Math.round(+v)||0)));setItem(t.dataset.k,{[t.dataset.f]:v});return;}
   if(t.id==='tPm'||t.id==='tSa'){state.team[t.id==='tPm'?'pm':'sa']=t.value.trim();touch(true);return;}
@@ -1657,6 +1900,7 @@ $('keysBtn').addEventListener('click',()=>openKeys());
 $('autoDates').addEventListener('click',()=>{const n=fillDates($('autoOver').checked);if(n){renderChecklist();toast(n+' due date'+(n>1?'s':'')+' filled');}else toast('No open items without a date');});
 $('importBtn').addEventListener('click',()=>{$('fileIn').value='';$('fileIn').click();});
 $('fileIn').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(f)importFile(f);});
+$('preIn').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(f)importPre(f);});
 $('export').addEventListener('click',e=>{e.stopPropagation();const m=$('exportMenu'),s=!m.classList.contains('show');closeMenus();m.classList.toggle('show',s);$('export').setAttribute('aria-expanded',s);});
 $('exportMenu').addEventListener('click',e=>{const b=e.target.closest('[data-exp]');if(!b)return;closeMenus();doExport(b.dataset.exp);});
 function closeMenus(){document.querySelectorAll('.menu.show').forEach(m=>m.classList.remove('show'));$('export').setAttribute('aria-expanded','false');}
@@ -1669,6 +1913,10 @@ async function act(a,el){
   if(a==='clearf'){VIEW.f='all';VIEW.q='';VIEW.own='';ls.set(VIEW_KEY,{f:'all',own:''});renderChecklist();return;}
   if(a==='unarchive'){state.archived=false;renderBanners();touch(true);return;}
   if(a==='blueprint'){pickBlueprint=true;$('fileIn').value='';$('fileIn').click();return;}
+  if(a==='preimport'){$('preIn').value='';$('preIn').click();return;}
+  if(a==='pretoggle'){PRE_OPEN=!PRE_OPEN;renderPre();if(PRE_OPEN){const f=document.querySelector('#preForm textarea');if(f)f.focus();}return;}
+  if(a==='preclear')return clearPre();
+  if(a==='preuse')return usePreConflicts();
   if(a==='close')return closeModal();
   if(a==='phadd'){state.phases.push({id:rid(),name:'Phase '+(state.phases.length+1),secs:[],due:''});renderPhases();touch(true);return;}
   if(a==='phsuggest'){suggestPhases();renderPhases();renderPhStrip();touch(true);return;}
@@ -1677,11 +1925,12 @@ async function act(a,el){
 /* ---------- presets, blueprint import ---------- */
 const KEEP_Q=['q9','q10','q20','q23'];   // always asked of the customer, never filled by a preset
 function applyPreset(p){
-  const has=Object.keys(state.answers).some(k=>!KEEP_Q.includes(k));
-  const go=()=>{for(const q of QUESTIONS)if(!KEEP_Q.includes(q.id)){if(p.a[q.id]!==undefined)state.answers[q.id]=clone(p.a[q.id]);else delete state.answers[q.id];}
+  const keep=id=>KEEP_Q.includes(id)||state.ansSrc[id]==='pre';
+  const has=Object.keys(state.answers).some(k=>!keep(k));
+  const go=()=>{for(const q of QUESTIONS)if(!keep(q.id)){if(p.a[q.id]!==undefined)state.answers[q.id]=clone(p.a[q.id]);else delete state.answers[q.id];}
     renderAll();touch(true);const l=leftQs(state.answers);toast(`“${p.name}” filled in${l.length?' — still to answer: '+l.map(q=>q.label).join(', '):''}`,4200);};
   if(!has)return go();
-  modal(`<h3 id="moTitle">Use “${esc(p.name)}”?</h3><p class="sub">This replaces the answers you’ve given (except data migration and supplier ordering, which are always asked).</p>
+  modal(`<h3 id="moTitle">Use “${esc(p.name)}”?</h3><p class="sub">This replaces the answers you’ve given (except data migration and supplier ordering, which are always asked, and answers from the pre-discovery questionnaire).</p>
     <div class="mo-foot"><button class="btn" data-act="close">Cancel</button><button class="btn primary" id="mOk">Replace answers</button></div>`);
   $('mOk').onclick=()=>{closeModal();go();};
 }
@@ -1726,10 +1975,127 @@ function applyBlueprint(b){
     ${r.golive?`<label class="chk"><input type="checkbox" id="bpLive" ${state.team.golive?'':'checked'}> Set the target go-live to ${esc(fmtD(r.golive))}</label>`:''}
     <div class="mo-foot"><button class="btn" data-act="close">Cancel</button><button class="btn primary" id="mOk">Fill profile</button></div>`);
   $('mOk').onclick=()=>{const rep=$('bpRep').checked;let n=0;
-    for(const k of keys)if(rep||!state.answers[k]){state.answers[k]=r.answers[k];n++;}
+    for(const k of keys)if(rep||!state.answers[k]){state.answers[k]=r.answers[k];delete state.ansSrc[k];n++;}
     if($('bpCust')&&$('bpCust').checked)state.customer=r.customer;
     if($('bpLive')&&$('bpLive').checked&&/^\d{4}-\d{2}-\d{2}$/.test(r.golive))state.team.golive=r.golive;
     closeModal();renderAll();touch(true);toast(n+' answer'+(n===1?'':'s')+' filled from the blueprint');};
+}
+/* ---------- pre-discovery questionnaire ---------- */
+let PRE_OPEN=false,PRE_PICK=null;
+const XLSX_URL='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+const preFull=()=>!!(state.preMeta&&state.preMeta.src);
+const qOf=k=>QUESTIONS.find(q=>q.id===k);
+/* fill the profile from the questionnaire: empty answers and answers that came from it are
+   (re)set; answers given by hand are kept (see preConflicts) */
+function syncPre(){
+  const r=preToProfile(state.pre,preFull());
+  for(const k of Object.keys(state.ansSrc))if(state.ansSrc[k]==='pre'&&!(k in r.answers)){delete state.answers[k];delete state.ansSrc[k];}
+  for(const k in r.answers)if(state.ansSrc[k]==='pre'||!isAns(qOf(k),state.answers[k])){state.answers[k]=clone(r.answers[k]);state.ansSrc[k]='pre';}
+  return {r};
+}
+function preConflicts(){
+  const r=preToProfile(state.pre,preFull());
+  return Object.keys(r.answers).filter(k=>state.ansSrc[k]!=='pre'&&isAns(qOf(k),state.answers[k])&&JSON.stringify(state.answers[k])!==JSON.stringify(r.answers[k]));
+}
+function renderPre(noForm){
+  const n=preCount(state.pre),m=state.preMeta||{};
+  $('preToggle').textContent=PRE_OPEN?'Hide the answers':(n?'See or edit the answers':'Type the answers in');
+  $('preToggle').setAttribute('aria-expanded',String(PRE_OPEN));
+  $('preClear').hidden=!n;
+  $('preSrc').textContent=n?(m.src?'Imported from '+m.src+(m.who?' · '+m.who:'')+(m.completed?' · completed '+m.completed:'')+' · ':'Typed in · ')+n+' of '+PRE_QS.length+' questions answered':'No answers yet.';
+  renderPreSum();
+  $('preForm').hidden=!PRE_OPEN;
+  if(PRE_OPEN&&!noForm)renderPreForm();
+}
+function renderPreSum(){
+  if(!preCount(state.pre)){$('preSum').innerHTML='';return;}
+  const r=preToProfile(state.pre,preFull()),filled=Object.keys(r.answers).filter(k=>state.ansSrc[k]==='pre');
+  const conf=preConflicts(),left=leftQs(state.answers);
+  $('preSum').innerHTML='<p><b>'+filled.length+' profile answer'+(filled.length===1?'':'s')+'</b> filled from the questionnaire'+(filled.length?': '+filled.map(k=>esc(qOf(k).label)).join(', '):'')+'. Their details also show on the checklist items they concern, marked <span class="from-pre">pre-discovery</span>.</p>'+
+    (conf.length?'<div class="conf"><b>'+conf.length+' of your answers '+(conf.length===1?'differs':'differ')+' from the questionnaire:</b> '+conf.map(k=>{const q=qOf(k);return esc(q.label)+' (yours: '+esc(fmtAns(q,state.answers[k]))+'; questionnaire: '+esc(fmtAns(q,r.answers[k]))+')';}).join('; ')+'<button class="btn" type="button" data-act="preuse">Use the questionnaire’s</button></div>':'')+
+    (left.length?'<p>Still to ask at kick-off: <b>'+left.map(q=>esc(q.label)).join(', ')+'</b>.</p>':'<p>Every profile question has an answer. Confirm the pre-discovery ones on the kick-off call.</p>');
+}
+function renderPreForm(){
+  let h='';
+  PRE_GRPS.forEach((g,gi)=>{
+    h+='<div class="q-grp">'+esc(g)+'</div>';
+    for(const q of PRE_QS.filter(x=>x.g===gi)){
+      const a=state.pre[q.id];let inp;
+      if(q.type==='text')inp='<textarea class="qtext" rows="1" data-pt="'+q.id+'" aria-labelledby="pl-'+q.id+'">'+esc(fmtPre(a))+'</textarea>';
+      else{const l=preList(a),oth=l.filter(v=>!q.opts.includes(v));
+        inp='<div class="pills" role="group" aria-labelledby="pl-'+q.id+'">'+q.opts.map(o=>'<button type="button" class="pill" data-pre="'+q.id+'" data-pv="'+esc(o)+'" aria-pressed="'+l.includes(o)+'">'+esc(o)+'</button>').join('')+'</div>'+
+          (q.other||oth.length?'<input class="qtext pre-oth" data-pother="'+q.id+'" value="'+esc(oth.join('; '))+'" placeholder="Other'+(q.type==='multi'?' (separate several with ;)':'')+'" aria-label="'+esc(q.label)+' — other">':'');}
+      h+='<div class="q"><div class="q-l" id="pl-'+q.id+'"><b>Q'+q.n+'</b>'+esc(q.label)+'</div><div>'+inp+'</div></div>';
+    }
+  });
+  $('preForm').innerHTML=h;
+}
+function preChanged(reform){
+  syncPre();
+  if(reform&&PRE_OPEN)renderPreForm();
+  renderPre(true);renderProfile();profileChanged();
+}
+function prePick(id,v){
+  const q=PRE_BY[id];
+  if(q.type==='multi'){let l=preList(state.pre[id]);l=l.includes(v)?l.filter(x=>x!==v):l.concat(v);if(l.length)state.pre[id]=l;else delete state.pre[id];}
+  else if(state.pre[id]===v)delete state.pre[id];else state.pre[id]=v;
+  preChanged(true);
+  const again=document.querySelector('[data-pre="'+id+'"][data-pv="'+CSS.escape(v)+'"]');if(again)again.focus();
+}
+function preText(t){
+  const id=t.dataset.pt||t.dataset.pother,q=PRE_BY[id],v=t.value;
+  if(t.dataset.pt){if(v.trim())state.pre[id]=v;else delete state.pre[id];}
+  else if(q.type==='multi'){const l=preList(state.pre[id]).filter(x=>q.opts.includes(x)).concat(v.split(';').map(x=>x.trim()).filter(Boolean));if(l.length)state.pre[id]=l;else delete state.pre[id];}
+  else{if(v.trim())state.pre[id]=v.trim();else if(!q.opts.includes(state.pre[id]))delete state.pre[id];
+    document.querySelectorAll('[data-pre="'+id+'"]').forEach(b=>b.setAttribute('aria-pressed',String(state.pre[id]===b.dataset.pv)));}
+  preChanged(false);
+}
+function clearPre(){
+  modal('<h3 id="moTitle">Clear the pre-discovery answers?</h3><p class="sub">Profile answers that came from the questionnaire are cleared too. Answers you gave by hand stay.</p><div class="mo-foot"><button class="btn" data-act="close">Cancel</button><button class="btn primary" id="mOk">Clear</button></div>');
+  $('mOk').onclick=()=>{closeModal();state.pre={};state.preMeta=null;syncPre();renderAll();touch(true);toast('Pre-discovery answers cleared');};
+}
+function usePreConflicts(){
+  const r=preToProfile(state.pre,preFull());
+  for(const k of preConflicts()){state.answers[k]=clone(r.answers[k]);state.ansSrc[k]='pre';}
+  renderAll();touch(true);toast('Profile updated from the questionnaire');
+}
+async function importPre(f){
+  try{
+    if(typeof XLSX==='undefined'){toast('Reading the file…');await loadScript(XLSX_URL);}
+    const wb=XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array'});
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''});
+    const res=parsePreSheet(rows);
+    if(res.cols<5)return toast('That file doesn’t look like Roofing Pre Discovery responses',4500);
+    if(!res.resp.length)return toast('No responses in that file yet',4000);
+    if(res.resp.length===1)return applyPreResp(res.resp[0],f.name,res);
+    const order=res.resp.map((r,i)=>i).reverse();
+    modal('<h3 id="moTitle">Which response is this customer’s?</h3><p class="sub">'+res.resp.length+' responses in '+esc(f.name)+', newest first.</p><div class="cl-list">'+
+      order.map(i=>{const r=res.resp[i];return '<button type="button" class="cl-row pre-pick" data-i="'+i+'" style="grid-template-columns:1fr auto;text-align:left;width:100%;background:none;border-left:0;border-right:0;border-bottom:0;font:inherit;color:inherit;cursor:pointer"><div><div class="nm">'+esc(r.who||'Response on row '+r.row)+'</div><div class="mt">'+esc([fmtPre(r.pre.p28),fmtPre(r.pre.p27)].filter(Boolean).join(' · ')||preCount(r.pre)+' answers')+'</div></div><div class="mt">'+esc(r.completed)+'</div></button>';}).join('')+
+      '</div><div class="mo-foot"><button class="btn" data-act="close">Cancel</button></div>');
+    document.querySelectorAll('.pre-pick').forEach(b=>b.onclick=()=>{const r=res.resp[+b.dataset.i];closeModal();setTimeout(()=>applyPreResp(r,f.name,res),0);});
+  }catch(e){toast('Couldn’t read that file: '+e.message,4500);}
+}
+function applyPreResp(r,fname,res){
+  const d=preToProfile(r.pre,true),keys=Object.keys(d.answers);
+  const sim=Object.assign({},state.answers);for(const k of keys)if(state.ansSrc[k]==='pre'||!isAns(qOf(k),sim[k]))sim[k]=d.answers[k];
+  const left=leftQs(sim),had=preCount(state.pre);
+  const nm=state.customer?'':fmtPre(r.pre.p28).split(/\s[-–|]\s|,|\(/)[0].trim();
+  modal('<h3 id="moTitle">Use this pre-discovery response?</h3>'+
+    '<p class="sub">'+esc(r.who||'Response')+(r.completed?' · completed '+esc(r.completed):'')+' — '+preCount(r.pre)+' of '+PRE_QS.length+' questions answered'+(res&&res.missing.length?' ('+res.missing.length+' not found in the file: Q'+res.missing.join(', Q')+')':'')+'. It fills '+keys.length+' profile answer'+(keys.length===1?'':'s')+':</p>'+
+    '<div class="cl-list">'+keys.map(k=>{const q=qOf(k),na=fmtAns(q,d.answers[k]),ca=fmtAns(q,state.answers[k]);return '<div class="cl-row" style="grid-template-columns:1fr 1fr"><div><div class="nm">'+esc(q.label)+'</div><div class="mt">'+esc(d.why[k]||'')+'</div></div><div>'+esc(na)+(ca&&ca!==na&&state.ansSrc[k]!=='pre'?'<div class="mt">yours now: '+esc(ca)+'</div>':'')+'</div></div>';}).join('')+'</div>'+
+    (left.length?'<p class="sub" style="margin-top:10px">Still to ask at kick-off: <b>'+left.map(q=>esc(q.label)).join(', ')+'</b>.</p>':'')+
+    '<label class="chk"><input type="checkbox" id="preRep"> Replace profile answers you already gave by hand</label>'+
+    (nm?'<label class="chk"><input type="checkbox" id="preCust" checked> Set the customer name to “'+esc(nm)+'” (from the Google Business listing)</label>':'')+
+    (had?'<p class="sub">This replaces the pre-discovery answers already in this checklist.</p>':'')+
+    '<div class="mo-foot"><button class="btn" data-act="close">Cancel</button><button class="btn primary" id="mOk">Use these answers</button></div>',{wide:true});
+  $('mOk').onclick=()=>{
+    if($('preRep').checked)for(const k of keys)state.ansSrc[k]='pre';
+    if(nm&&$('preCust')&&$('preCust').checked)state.customer=nm;
+    state.pre=clone(r.pre);state.preMeta={src:fname||'Forms export',completed:r.completed||'',who:r.who||'',at:nowIso(),by:me()};
+    syncPre();closeModal();renderAll();touch(true);
+    const n=Object.keys(state.ansSrc).filter(k=>state.ansSrc[k]==='pre').length,l=leftQs(state.answers).length;
+    toast('Pre-discovery imported — '+n+' profile answer'+(n===1?'':'s')+' filled'+(l?', '+l+' still to ask at kick-off':''),4500);
+  };
 }
 function importFile(f){
   const rd=new FileReader();
@@ -1939,7 +2305,7 @@ function taskList(){
   for(const s of sections)for(const g of s.groups)for(const it of g.items){
     const v=itm(it.key);if(v.na)continue;
     const addon=it.key.startsWith('addon:')?ADDONS.find(a=>a.tag===it.tag):null;
-    const ph=phaseOf(s.key);const notes=[it.desc,ph&&('Phase: '+ph),!v.done&&v.pct&&('Progress: '+v.pct+'%'),v.note&&('Note: '+v.note),v.link&&('Proof: '+safeUrl(v.link)),it.tag&&('Tag: '+it.tag),'From the Pipeline Checklist Builder — '+s.name+' · '+g.name+' · item '+it.n].filter(Boolean).join('\n');
+    const ph=phaseOf(s.key);const notes=[it.desc,it.pre&&('Pre-discovery: '+it.pre),ph&&('Phase: '+ph),!v.done&&v.pct&&('Progress: '+v.pct+'%'),v.note&&('Note: '+v.note),v.link&&('Proof: '+safeUrl(v.link)),it.tag&&('Tag: '+it.tag),'From the Pipeline Checklist Builder — '+s.name+' · '+g.name+' · item '+it.n].filter(Boolean).join('\n');
     out.push({key:it.key,name:(addon?addon.name+' — ':'')+it.title,tasklist_name:'Checklist · '+s.name,pipeline:null,owner_name:pushOwner(it)||null,end_date:v.due||null,done:!!v.done,notes});
   }
   return out;
@@ -2256,9 +2622,9 @@ async function saveFile(blob,filename,label){
 const safeName=()=>(state.customer||'Customer').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_')||'Customer';
 function viewOf(k){const v=itm(k);return {done:!!v.done&&!v.na,na:!!v.na,naWhy:v.naWhy,pct:v.pct,note:v.note,link:v.link?safeUrl(v.link):'',due:v.due,by:v.doneBy,doneAt:v.doneAt};}
 function tableRows(){
-  const rows=[['Pipeline','Phase','Group','#','Tag','Item','Description','Responsible','Owner','Due by','Status','Progress %','N/A reason','Note','Proof link','Ticked by','Ticked on','Assumed']];
+  const rows=[['Pipeline','Phase','Group','#','Tag','Item','Description','Responsible','Owner','Due by','Status','Progress %','N/A reason','Note','Proof link','Ticked by','Ticked on','Assumed','Pre-discovery']];
   for(const s of sections)for(const g of s.groups)for(const it of g.items){const v=itm(it.key);
-    rows.push([s.name,phaseOf(s.key),g.name,it.n,it.tag||'',it.title,it.desc,it.resp,ownerOf(it),v.due||'',v.na?'N/A':(v.done?'Done':(isOver(it)?'Overdue':'Open')),v.done?'100':(v.pct||''),v.naWhy||'',v.note||'',v.link?safeUrl(v.link):'',v.done?(v.doneBy||''):'',v.done&&v.doneAt?String(v.doneAt).slice(0,10):'',it.assumed?'Yes':'']);}
+    rows.push([s.name,phaseOf(s.key),g.name,it.n,it.tag||'',it.title,it.desc,it.resp,ownerOf(it),v.due||'',v.na?'N/A':(v.done?'Done':(isOver(it)?'Overdue':'Open')),v.done?'100':(v.pct||''),v.naWhy||'',v.note||'',v.link?safeUrl(v.link):'',v.done?(v.doneBy||''):'',v.done&&v.doneAt?String(v.doneAt).slice(0,10):'',it.assumed?'Yes':'',it.pre||'']);}
   return rows;
 }
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('Couldn’t load '+src));document.head.appendChild(s);});}
@@ -2278,12 +2644,13 @@ async function doExport(kind){
     }else if(kind==='xlsx'){
       if(typeof XLSX==='undefined'){toast('Loading Excel export…');await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');}
       const wb=XLSX.utils.book_new();
-      const ws=XLSX.utils.aoa_to_sheet(tableRows());ws['!cols']=[18,14,16,5,12,40,60,12,18,11,9,9,24,40,30,16,11,8].map(w=>({wch:w}));ws['!autofilter']={ref:ws['!ref']};
+      const ws=XLSX.utils.aoa_to_sheet(tableRows());ws['!cols']=[18,14,16,5,12,40,60,12,18,11,9,9,24,40,30,16,11,8,50].map(w=>({wch:w}));ws['!autofilter']={ref:ws['!ref']};
       XLSX.utils.book_append_sheet(wb,ws,'Checklist');
       const t=state.team,eo=effectiveAddons(state).on;
       const prof=[['Question','Answer']].concat(shownQs(state.answers).map(q=>[q.label,fmtAns(q,state.answers[q.id])])).concat([[],['Add-ons',ADDONS.filter(a=>eo[a.id]).map(a=>a.id+' '+a.name).join(', ')],['PM',t.pm],['SA / BA',t.sa],['Kick-off',t.kickoff],['Target go-live',t.golive],['Go-live window',goWindow().txt],['Project',state.project?state.project.name:'']])
         .concat(state.phases.length?[[],['Phase','Pipelines','Target date','Progress','Status']].concat(phaseStats().map(p=>[p.name,p.pipes,p.due,p.pctTxt,p.status])):[]);
       const ws2=XLSX.utils.aoa_to_sheet(prof);ws2['!cols']=[{wch:44},{wch:60}];XLSX.utils.book_append_sheet(wb,ws2,'Profile');
+      if(preCount(state.pre)){const ws3=XLSX.utils.aoa_to_sheet([['Q','Question','Answer']].concat(PRE_QS.slice().sort((a,b)=>a.n-b.n).map(q=>[q.n,q.label,fmtPre(state.pre[q.id])])));ws3['!cols']=[{wch:5},{wch:52},{wch:70}];XLSX.utils.book_append_sheet(wb,ws3,'Pre-discovery');}
       const out=XLSX.write(wb,{bookType:'xlsx',type:'array'});
       await saveFile(new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),`${safeName()}_Pipeline_Checklist.xlsx`,'to Excel');
     }else if(kind==='json'){
@@ -2330,7 +2697,7 @@ function demoApi(action,b){
   }
   return Promise.reject(new Error('unknown action'));
 }
-window.__pcb={get state(){return state;},get CUR(){return CUR;},get sections(){return sections;},get SUG(){return SUG;},set SUG(v){SUG=v;},get VIEW(){return VIEW;},DDB,api,openChecklist,newChecklist,renderAll,renderChecklist,flushSave,doSaveNow,taskList,fillDates,zChecks,bpToAnswers,applyLinked,mergeStates,tableRows,progress,itm,setItem,get KEYMAP(){return KEYMAP;},get TPL(){return TPL;},latestV,openPush,openEditor,openTplDiff,openList,openZuper,doExport,docxView:viewOf,phaseStats,goWindow,shownQs,leftQs,normState,docxFiles,ctxFor};
+window.__pcb={get state(){return state;},syncPre,applyPreResp,renderPre,importPre,get CUR(){return CUR;},get sections(){return sections;},get SUG(){return SUG;},set SUG(v){SUG=v;},get VIEW(){return VIEW;},DDB,api,openChecklist,newChecklist,renderAll,renderChecklist,flushSave,doSaveNow,taskList,fillDates,zChecks,bpToAnswers,applyLinked,mergeStates,tableRows,progress,itm,setItem,get KEYMAP(){return KEYMAP;},get TPL(){return TPL;},latestV,openPush,openEditor,openTplDiff,openList,openZuper,doExport,docxView:viewOf,phaseStats,goWindow,shownQs,leftQs,normState,docxFiles,ctxFor};
 
 /* ---------- boot ---------- */
 function barH(){document.documentElement.style.setProperty('--barh',($('bar').offsetHeight||110)+'px');}
