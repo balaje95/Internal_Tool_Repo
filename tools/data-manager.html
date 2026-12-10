@@ -14981,7 +14981,7 @@ const CW_NOTES={
   workflow_variables:'Uses the account’s workflow service.'
 };
 const CW_CF_MODULES=['JOB','CUSTOMER','PROPERTY','ASSET','CONTACT','PRODUCT','PURCHASE_ORDER','INVOICE','ESTIMATE','ORGANIZATION'];
-const CW={sel:new Set(),data:{},backup:{},running:false,paused:false,stop:false,log:[],acct:'',base:''};
+const CW={sel:new Set(),prev:new Set(),data:{},backup:{},running:false,paused:false,stop:false,log:[],acct:'',base:''};
 
 const cwWfBase=()=>(typeof _workflowBaseUrl!=='undefined'&&_workflowBaseUrl)||deriveWorkflowUrl(baseUrl().replace(/\/api\/?$/,''));
 const cwBaseFor=cfg=>cfg.customBaseUrl?cwWfBase():baseUrl();
@@ -15082,6 +15082,51 @@ async function cwCount(){
   zkMsg(errs.length?'⚠ '+errs.length+' module(s) could not be read — they will be left alone.':'✓ Counted. Review the list, choose backups, then continue.',errs.length?'warn':'ok');
 }
 
+// ── Summary + preview ───────────────────────────────────────────────────
+// Breakdown = counts per value of the module's own status/type/category-like
+// columns (as the main table shows them), top 6 values + "other".
+function cwBreakdown(k){
+  const cfg=MODULES[k],recs=CW.data[k].recs;
+  const cols=(cfg.cols||[]).filter(c=>/status|type|category|role|active|linked|repeats/i.test(c.h)).slice(0,2);
+  return cols.map(c=>{
+    const m=new Map();
+    recs.forEach(r=>{const v=fmt(getF(r,c.f));m.set(v,(m.get(v)||0)+1);});
+    const top=[...m.entries()].sort((a,b)=>b[1]-a[1]);
+    const shown=top.slice(0,6),rest=top.slice(6).reduce((s,x)=>s+x[1],0);
+    return {h:c.h,items:shown.concat(rest?[['other',rest]]:[])};
+  }).filter(b=>b.items.length);
+}
+function cwSummaryHtml(keys,total,loading){
+  const tiles=keys.map(k=>{
+    const d=CW.data[k],lab=esc(MODULES[k].label);
+    const num=d.state==='loading'?'<span style="font-size:1rem">…'+(d.n?d.n.toLocaleString():'')+'</span>'
+      :d.state==='err'?'<span style="font-size:1rem;color:#b91c1c">can’t read</span>':d.n.toLocaleString();
+    const bd=d.state==='ok'&&d.n?cwBreakdown(k)[0]:null;
+    return '<div style="border:1px solid var(--border);border-radius:9px;padding:9px 11px;background:var(--card)'+(d.state==='ok'&&d.n?';cursor:pointer" onclick="cwTogglePrev(\''+k+'\',true)" title="Show a preview"':'"')+'>'+
+      '<div style="font-size:.7rem;color:var(--text-sub);font-weight:600">'+lab+'</div>'+
+      '<div style="font-size:1.45rem;font-weight:800;line-height:1.2">'+num+'</div>'+
+      (bd?'<div style="font-size:.66rem;color:var(--text-sub);line-height:1.4">'+bd.items.slice(0,3).map(([v,n])=>esc(v)+' '+n.toLocaleString()).join(' · ')+'</div>':'')+
+      '</div>';
+  }).join('');
+  return '<div class="zk-card"><h4>Summary — '+(loading?'counting…':total.toLocaleString()+' record(s) in '+keys.filter(k=>CW.data[k].state==='ok'&&CW.data[k].n).length+' module(s)')+'</h4>'+
+    '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px">'+tiles+'</div></div>';
+}
+const CW_PREV_ROWS=10;
+function cwPreviewHtml(k){
+  const cfg=MODULES[k],d=CW.data[k],recs=d.recs;
+  const cols=(cfg.cols||[]).filter(c=>c.f!=='_edit').slice(0,7);
+  const bds=cwBreakdown(k);
+  return (bds.length?'<div style="display:flex;gap:14px;flex-wrap:wrap;margin:4px 0 6px">'+bds.map(b=>'<div><div class="jt-note" style="font-weight:600">By '+esc(b.h)+'</div>'+
+      b.items.map(([v,n])=>'<span class="zk-pill info" style="margin:2px 4px 0 0">'+esc(v)+': '+n.toLocaleString()+'</span>').join('')+'</div>').join('')+'</div>':'')+
+    '<div style="max-height:300px;overflow:auto"><table class="zk-tbl" style="margin-top:0"><thead><tr>'+cols.map(c=>'<th>'+esc(c.h)+'</th>').join('')+'<th>UID</th></tr></thead><tbody>'+
+    recs.slice(0,CW_PREV_ROWS).map(r=>'<tr>'+cols.map(c=>'<td>'+esc(fmt(getF(r,c.f)))+'</td>').join('')+'<td class="jt-note">'+esc(cwUidOf(r,cfg))+'</td></tr>').join('')+
+    '</tbody></table></div><div class="jt-note">Showing '+Math.min(CW_PREV_ROWS,recs.length)+' of '+recs.length.toLocaleString()+'. “Download backup only” saves every record.</div>';
+}
+function cwTogglePrev(k,open){
+  if(open||!CW.prev.has(k)) CW.prev.add(k);else CW.prev.delete(k);
+  cwRenderCounts();
+}
+
 function cwRenderCounts(){
   const box=$('cw-counts');if(!box) return;
   const keys=CW_ORDER.filter(k=>CW.data[k]);
@@ -15089,10 +15134,10 @@ function cwRenderCounts(){
   const ready=keys.filter(k=>CW.data[k].state==='ok'&&CW.data[k].n>0);
   const total=ready.reduce((s,k)=>s+CW.data[k].n-(CW.data[k].protected||0),0);
   const loading=keys.some(k=>CW.data[k].state==='loading');
-  box.innerHTML='<div class="zk-card"><h4>② What will be deleted — in this order</h4>'+
+  box.innerHTML=cwSummaryHtml(keys,total,loading)+'<div class="zk-card"><h4>② What will be deleted — in this order</h4>'+
     '<div class="zk-row"><button class="btn btn-o" onclick="cwBackupAll(true)">Back up all</button><button class="btn btn-o" onclick="cwBackupAll(false)">Back up none</button>'+
     '<span class="jt-note">Ticked modules are downloaded (Excel + JSON) before anything is deleted.</span></div>'+
-    '<table class="zk-tbl"><thead><tr><th>#</th><th>Module</th><th>Records</th><th>Back up first?</th><th>Note</th></tr></thead><tbody>'+
+    '<table class="zk-tbl"><thead><tr><th>#</th><th>Module</th><th>Records</th><th>Back up first?</th><th>Preview</th><th>Note</th></tr></thead><tbody>'+
     keys.map((k,i)=>{const d=CW.data[k];
       const cnt=d.state==='loading'?'<span class="jt-note">reading… '+(d.n||'')+'</span>':d.state==='err'?'<span class="zk-pill err">can’t read</span>':'<b>'+d.n.toLocaleString()+'</b>';
       const note=d.state==='err'?esc(d.err):[
@@ -15102,7 +15147,9 @@ function cwRenderCounts(){
       const can=d.state==='ok'&&d.n>0;
       return '<tr><td>'+(i+1)+'</td><td>'+esc(MODULES[k].label)+'</td><td>'+cnt+'</td>'+
         '<td>'+(can?'<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="cw-bk" value="'+k+'"'+(CW.backup[k]?' checked':'')+' onchange="CW.backup[this.value]=this.checked;cwRenderConfirmBtn()"> Back up</label>':'—')+'</td>'+
-        '<td class="jt-note">'+note+'</td></tr>';}).join('')+
+        '<td>'+(can?'<button class="btn btn-o" style="font-size:.68rem;padding:2px 8px" onclick="cwTogglePrev(\''+k+'\')">'+(CW.prev.has(k)?'▾ Hide':'👁 Preview')+'</button>':'—')+'</td>'+
+        '<td class="jt-note">'+note+'</td></tr>'+
+        (can&&CW.prev.has(k)?'<tr><td></td><td colspan="5" style="background:var(--bg)">'+cwPreviewHtml(k)+'</td></tr>':'');}).join('')+
     '</tbody></table>'+
     '<div class="zk-row" style="margin-top:10px"><span id="cw-confirm-btn-wrap"></span>'+
     (ready.length&&!loading?'<button class="btn btn-o" onclick="cwBackupOnly()">⬇ Download backup only</button>':'')+
