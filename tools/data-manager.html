@@ -529,6 +529,7 @@ input[type=checkbox]{accent-color:var(--primary)}
     <button class="btn btn-o" id="save-conn-btn" onclick="saveCurrentConnection()" style="display:none" title="Save this connection">🔖 Save</button>
     <button class="btn btn-g" id="disconnect-btn" onclick="doDisconnect()" style="display:none">⏏ Disconnect</button>
     <button class="btn btn-o" id="toolkit-btn" onclick="openToolkit()" style="display:none" title="Template tools across the whole account, snapshots, health score, readiness, merges and more">🧰 Toolkit</button>
+    <button class="btn btn-o" id="cleanup-btn" onclick="openToolkit('cleanup')" style="display:none;color:#b91c1c" title="Delete everything in the modules you pick — with a backup first">🧹 Account cleanup</button>
     <button class="btn btn-o" id="backup-btn" onclick="backupAccount()" style="display:none" title="Download a JSON snapshot of this account's config">💾 Backup account</button>
     <button class="btn btn-o" id="restore-btn" onclick="showRestoreCard()" style="display:none" title="Restore workflows/categories from a backup file">♻ Restore</button>
     <button class="btn btn-p" id="fetch-btn" onclick="doFetch()" style="display:none">📄 Fetch Records</button>
@@ -1920,6 +1921,7 @@ function showConnected(accountName, region){
   $('disconnect-btn').style.display='inline-flex';
   { const b=$('backup-btn'); if(b) b.style.display='inline-flex'; }
   { const b=$('toolkit-btn'); if(b) b.style.display='inline-flex'; }
+  { const b=$('cleanup-btn'); if(b) b.style.display='inline-flex'; }
   { const b=$('restore-btn'); if(b) b.style.display='inline-flex'; }
   { const r=$('recipe-row'); if(r){ r.style.display='flex'; renderRecipeOptions(); } }
   $('fetch-btn').style.display='inline-flex';
@@ -1970,6 +1972,7 @@ function doDisconnect(){
   $('disconnect-btn').style.display='none';
   { const b=$('backup-btn'); if(b) b.style.display='none'; }
   { const b=$('toolkit-btn'); if(b) b.style.display='none'; }
+  { const b=$('cleanup-btn'); if(b) b.style.display='none'; }
   { const m=$('zk-modal'); if(m) m.classList.remove('open'); } if(typeof ZK!=='undefined'){ZK.tpls=null;ZK.sel.clear();ZK.samples={};ZK.dest=null;}
   { const b=$('restore-btn'); if(b) b.style.display='none'; }
   { const rc=$('restore-card'); if(rc) rc.style.display='none'; }
@@ -14936,6 +14939,364 @@ function rpExport(){
   if(window.XLSX){const wb=XLSX.utils.book_new();[['Users',sUsers],['User x permission',sDetail],['Role permissions',sRoles],['Role summary by module',sMod],['Compare roles',sMatrix]].forEach(([n,a])=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a),n));XLSX.writeFile(wb,'roles-permissions-'+acct+'.xlsx');}
   else{zkDl(zkCsv(sUsers),'roles-users-'+acct+'.csv','text/csv');zkDl(zkCsv(sDetail),'roles-user-permissions-'+acct+'.csv','text/csv');}
 }
+</script>
+<script>
+'use strict';
+// ════════════════════════════════════════════════════════════════════════
+//  ACCOUNT CLEANUP (2026-12-10) — Toolkit → Account → 🧹 Account cleanup
+//  Pick modules → count every record → choose a backup per module →
+//  typed confirmation → backup downloads FIRST → delete module by module.
+//
+//  • Order is dependency order (children before parents: service tasks and
+//    jobs before customers, statuses before categories, products before
+//    product categories…), whatever order the modules were ticked in.
+//  • Reuses each module's MODULES contract: del / delUrl / preDelete
+//    (properties are deactivated first) / canDelete / customBaseUrl.
+//  • A DELETE answering 404 counts as "already gone" — deleting a parent can
+//    take its children with it (recurring job → its jobs).
+//  • Purchase Orders and Material Orders share one resource: a UID is never
+//    deleted twice.
+//  • Users with an admin role are never deleted (the API key belongs to one).
+//  • Backup = one .xlsx (a sheet per module) + one .json (full records),
+//    downloaded before the first DELETE is sent. Deleted records can also be
+//    mirrored to the team recycle bin (90 days, recoverable).
+// ════════════════════════════════════════════════════════════════════════
+
+const CW_GROUPS=[
+  ['Jobs & transactions',['service_task','recurring_jobs','jobs','invoice','estimate','purchase_orders','material_requests']],
+  ['Customers & records',['assets','property','customers','organization']],
+  ['Catalog & CPQ',['proposal_template','package','formula','measurement_category','product','product_category','vendor','tax']],
+  ['Settings & setup',['customer_notification','email_template','workflow','workflow_variables','asset_form','custom_fields','job_status','job_category','trade_type','team','user']]
+];
+// Delete order = the order above (flattened).
+const CW_ORDER=CW_GROUPS.flatMap(g=>g[1]).filter(k=>MODULES[k]&&MODULES[k].del&&!MODULES[k].noDelete);
+const CW_NOTES={
+  service_task:'Open / in-progress / on-hold / incomplete tasks only (the list API hides completed ones).',
+  recurring_jobs:'The recurrence definitions. Their generated jobs are removed too when Jobs is also ticked.',
+  property:'Each property is deactivated first — Zuper refuses to delete an active one.',
+  custom_fields:'Field definitions for every module. Values stored in them go with them.',
+  job_status:'System statuses Zuper will not delete are reported as failures, nothing else is affected.',
+  user:'Users with an admin role are always skipped (the API key belongs to one).',
+  workflow:'Uses the account’s workflow service.',
+  workflow_variables:'Uses the account’s workflow service.'
+};
+const CW_CF_MODULES=['JOB','CUSTOMER','PROPERTY','ASSET','CONTACT','PRODUCT','PURCHASE_ORDER','INVOICE','ESTIMATE','ORGANIZATION'];
+const CW={sel:new Set(),data:{},backup:{},running:false,paused:false,stop:false,log:[],acct:'',base:''};
+
+const cwWfBase=()=>(typeof _workflowBaseUrl!=='undefined'&&_workflowBaseUrl)||deriveWorkflowUrl(baseUrl().replace(/\/api\/?$/,''));
+const cwBaseFor=cfg=>cfg.customBaseUrl?cwWfBase():baseUrl();
+const cwUidOf=(r,cfg)=>{const f=findUid(r,cfg.uid);return f?String(r[f]):'';};
+const cwIsAdmin=u=>/admin/i.test(String((u.role&&(u.role.role_name||u.role.role_key))||u.role_name||u._role_name||''))||u.is_admin===true;
+const cwAcctName=()=>(($('s-account')&&$('s-account').textContent)||'').trim();
+
+ZK_PAGES.cleanup=async el=>{
+  // A different account than the last count → the counts are meaningless.
+  if(CW.base!==baseUrl()){CW.data={};CW.backup={};CW.base=baseUrl();}
+  CW.acct=cwAcctName();
+  el.innerHTML='<h3>🧹 Account cleanup</h3>'+
+    '<p class="lead">Delete <b>everything</b> in the modules you pick, in one run. First count what is there, then choose which modules to back up (Excel + JSON download), then confirm. '+
+    'Modules are always deleted in a safe order — jobs and invoices before customers, products before their categories — regardless of the order you tick them.</p>'+
+    '<div class="msg msg-warn" style="display:block">⚠ This permanently deletes data in <b>'+esc(CW.acct||'this account')+'</b> ('+esc(baseUrl().replace(/^https:\/\//,'').replace(/\/api\/$/,''))+'). Zuper has no un-delete — the backup is your way back.</div>'+
+    '<div class="zk-row"><button class="btn btn-o" onclick="cwPickAll(true)">Select all</button><button class="btn btn-o" onclick="cwPickAll(false)">Select none</button><span class="jt-note" id="cw-selcount"></span></div>'+
+    '<div id="cw-groups"></div>'+
+    '<div class="zk-row"><button class="btn btn-p" id="cw-count-btn" onclick="cwCount()">① Count records</button><span class="jt-note">Reads every selected module — nothing is changed.</span></div>'+
+    '<div id="cw-counts"></div><div id="cw-confirm"></div><div id="cw-run"></div>';
+  cwRenderGroups();
+  if(Object.keys(CW.data).length) cwRenderCounts();
+};
+
+function cwRenderGroups(){
+  const box=$('cw-groups');if(!box) return;
+  box.innerHTML=CW_GROUPS.map(([g,keys])=>{
+    const ks=keys.filter(k=>CW_ORDER.includes(k));
+    return '<div class="zk-card"><h4 style="display:flex;justify-content:space-between;align-items:center">'+esc(g)+
+      '<span><button class="btn btn-o" style="font-size:.68rem;padding:2px 8px" onclick="cwPickGroup('+CW_GROUPS.findIndex(x=>x[0]===g)+',true)">All</button> '+
+      '<button class="btn btn-o" style="font-size:.68rem;padding:2px 8px" onclick="cwPickGroup('+CW_GROUPS.findIndex(x=>x[0]===g)+',false)">None</button></span></h4>'+
+      '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 14px">'+
+      ks.map(k=>'<label style="display:flex;gap:7px;align-items:flex-start;font-size:.8rem;padding:3px 0" title="'+esc(CW_NOTES[k]||'')+'">'+
+        '<input type="checkbox" class="cw-mod" value="'+k+'"'+(CW.sel.has(k)?' checked':'')+' onchange="cwPick(this)"> <span>'+esc(MODULES[k].label)+
+        (CW_NOTES[k]?' <span class="jt-note" style="display:block;font-weight:400">'+esc(CW_NOTES[k])+'</span>':'')+'</span></label>').join('')+
+      '</div></div>';
+  }).join('');
+  cwSelCount();
+}
+function cwSelCount(){const c=$('cw-selcount');if(c)c.textContent=CW.sel.size+' module(s) selected';}
+function cwPick(cb){if(cb.checked)CW.sel.add(cb.value);else CW.sel.delete(cb.value);cwSelCount();}
+function cwPickAll(on){document.querySelectorAll('.cw-mod').forEach(cb=>{cb.checked=on;cwPick(cb);});}
+function cwPickGroup(i,on){const ks=CW_GROUPS[i][1];document.querySelectorAll('.cw-mod').forEach(cb=>{if(ks.includes(cb.value)){cb.checked=on;cwPick(cb);}});}
+
+// ── Read every record of one module (headless) ──────────────────────────
+async function cwFetch(key,onProgress){
+  const cfg=MODULES[key];
+  const ctx={base:cwBaseFor(cfg),key:apiKey()};
+  if(key==='custom_fields'){
+    const out=[],seen=new Set(),errs=[];
+    for(const m of CW_CF_MODULES){
+      let recs=[];
+      try{
+        recs=await zkFetchModule(key,{ctx,params:'?module_name='+encodeURIComponent(m)+'&sort=ASC&sort_by=display_order'});
+        if(!recs.length&&typeof cfg.groupUrl==='function'){
+          const r=await fetch(ctx.base+cfg.groupUrl(m),{headers:{...ZUPER_CLIENT_HDRS,'x-api-key':ctx.key}});
+          if(r.ok) recs=cfg.transform(extractRecords(await r.json(),'settings/custom_fields'));
+        }
+      }catch(e){errs.push(m+': '+e.message);continue;}
+      for(const x of recs){const u=x.custom_field_uid;if(u&&!seen.has(u)){seen.add(u);out.push({...x,_cf_module:m});}}
+      if(onProgress) onProgress(out.length);
+    }
+    // Every module name failed → that is a failure, not "no custom fields".
+    if(errs.length===CW_CF_MODULES.length) throw new Error(errs[0]);
+    return out;
+  }
+  return zkFetchModule(key,{ctx,onProgress});
+}
+
+async function cwCount(){
+  if(CW.running) return;
+  const keys=CW_ORDER.filter(k=>CW.sel.has(k));
+  if(!keys.length) return zkMsg('Tick at least one module.','warn');
+  const btn=$('cw-count-btn');btn.disabled=true;ZK.busy=true;
+  $('cw-confirm').innerHTML='';
+  CW.data={};
+  keys.forEach(k=>{CW.data[k]={state:'loading',recs:[],n:0};if(CW.backup[k]===undefined)CW.backup[k]=true;});
+  cwRenderCounts();
+  try{
+    // Three modules at a time — enough to be quick without tripping rate limits.
+    let i=0;
+    const worker=async()=>{while(i<keys.length){const k=keys[i++];
+      try{
+        const recs=await cwFetch(k,n=>{CW.data[k].n=n;cwRenderCounts();});
+        const cfg=MODULES[k];
+        let skip=0;
+        const rows=recs.filter(r=>{
+          if(!cwUidOf(r,cfg)){skip++;return false;}
+          return true;
+        });
+        CW.data[k]={state:'ok',recs:rows,n:rows.length,noUid:skip,
+          protected:k==='user'?rows.filter(cwIsAdmin).length:0};
+      }catch(e){CW.data[k]={state:'err',recs:[],n:0,err:e.message||String(e)};}
+      cwRenderCounts();
+    }};
+    await Promise.all([worker(),worker(),worker()]);
+  }finally{btn.disabled=false;ZK.busy=false;}
+  const errs=keys.filter(k=>CW.data[k].state==='err');
+  zkMsg(errs.length?'⚠ '+errs.length+' module(s) could not be read — they will be left alone.':'✓ Counted. Review the list, choose backups, then continue.',errs.length?'warn':'ok');
+}
+
+function cwRenderCounts(){
+  const box=$('cw-counts');if(!box) return;
+  const keys=CW_ORDER.filter(k=>CW.data[k]);
+  if(!keys.length){box.innerHTML='';return;}
+  const ready=keys.filter(k=>CW.data[k].state==='ok'&&CW.data[k].n>0);
+  const total=ready.reduce((s,k)=>s+CW.data[k].n-(CW.data[k].protected||0),0);
+  const loading=keys.some(k=>CW.data[k].state==='loading');
+  box.innerHTML='<div class="zk-card"><h4>② What will be deleted — in this order</h4>'+
+    '<div class="zk-row"><button class="btn btn-o" onclick="cwBackupAll(true)">Back up all</button><button class="btn btn-o" onclick="cwBackupAll(false)">Back up none</button>'+
+    '<span class="jt-note">Ticked modules are downloaded (Excel + JSON) before anything is deleted.</span></div>'+
+    '<table class="zk-tbl"><thead><tr><th>#</th><th>Module</th><th>Records</th><th>Back up first?</th><th>Note</th></tr></thead><tbody>'+
+    keys.map((k,i)=>{const d=CW.data[k];
+      const cnt=d.state==='loading'?'<span class="jt-note">reading… '+(d.n||'')+'</span>':d.state==='err'?'<span class="zk-pill err">can’t read</span>':'<b>'+d.n.toLocaleString()+'</b>';
+      const note=d.state==='err'?esc(d.err):[
+        d.protected?d.protected+' admin user(s) will be skipped':'',
+        d.noUid?d.noUid+' row(s) without a UID ignored':'',
+        d.state==='ok'&&!d.n?'nothing to delete':''].filter(Boolean).join(' · ');
+      const can=d.state==='ok'&&d.n>0;
+      return '<tr><td>'+(i+1)+'</td><td>'+esc(MODULES[k].label)+'</td><td>'+cnt+'</td>'+
+        '<td>'+(can?'<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="cw-bk" value="'+k+'"'+(CW.backup[k]?' checked':'')+' onchange="CW.backup[this.value]=this.checked;cwRenderConfirmBtn()"> Back up</label>':'—')+'</td>'+
+        '<td class="jt-note">'+note+'</td></tr>';}).join('')+
+    '</tbody></table>'+
+    '<div class="zk-row" style="margin-top:10px"><span id="cw-confirm-btn-wrap"></span>'+
+    (ready.length&&!loading?'<button class="btn btn-o" onclick="cwBackupOnly()">⬇ Download backup only</button>':'')+
+    '<span class="jt-note">'+(loading?'Counting…':total.toLocaleString()+' record(s) across '+ready.length+' module(s)')+'</span></div></div>';
+  cwRenderConfirmBtn();
+}
+function cwRenderConfirmBtn(){
+  const w=$('cw-confirm-btn-wrap');if(!w) return;
+  const keys=CW_ORDER.filter(k=>CW.data[k]);
+  const loading=keys.some(k=>CW.data[k].state==='loading');
+  const ready=keys.filter(k=>CW.data[k].state==='ok'&&CW.data[k].n>0);
+  w.innerHTML=(!loading&&ready.length&&!CW.running)?'<button class="btn btn-p" style="background:#b91c1c;border-color:#b91c1c" onclick="cwShowConfirm()">③ Delete everything listed…</button>':'';
+}
+function cwBackupAll(on){document.querySelectorAll('.cw-bk').forEach(cb=>{cb.checked=on;CW.backup[cb.value]=on;});cwRenderConfirmBtn();}
+
+// ── Confirmation: backup choice per module + typed confirmation ─────────
+function cwShowConfirm(){
+  const keys=CW_ORDER.filter(k=>CW.data[k]&&CW.data[k].state==='ok'&&CW.data[k].n>0);
+  const bk=keys.filter(k=>CW.backup[k]),nob=keys.filter(k=>!CW.backup[k]);
+  const total=keys.reduce((s,k)=>s+CW.data[k].n-(CW.data[k].protected||0),0);
+  const word=CW.acct||'DELETE';CW.word=word;
+  $('cw-confirm').innerHTML='<div class="zk-card" style="border-color:#fca5a5;background:#fef2f2;color:#7f1d1d">'+
+    '<h4>Are you sure? This deletes '+total.toLocaleString()+' record(s) from '+keys.length+' module(s).</h4>'+
+    '<div style="font-size:.8rem;line-height:1.6">'+
+      '<div><b>Backed up first ('+bk.length+'):</b> '+(bk.length?bk.map(k=>esc(MODULES[k].label)+' ('+CW.data[k].n.toLocaleString()+')').join(', '):'<i>none</i>')+'</div>'+
+      '<div><b>No backup ('+nob.length+'):</b> '+(nob.length?nob.map(k=>esc(MODULES[k].label)+' ('+CW.data[k].n.toLocaleString()+')').join(', '):'<i>none</i>')+'</div>'+
+      (nob.length?'<div style="margin-top:4px">⚠ Records in modules without a backup cannot be brought back.</div>':'')+
+    '</div>'+
+    '<div class="zk-row"><label class="jt-note" style="display:flex;gap:6px;align-items:center;color:inherit"><input type="checkbox" id="cw-bin"'+(bk.length?' checked':'')+'> Also keep backed-up records in the team recycle bin (90 days, recoverable from Toolkit → Team recycle bin)</label></div>'+
+    '<div class="zk-row"><label class="zk-lab" style="color:inherit">Parallel deletes<select class="zk-in" id="cw-conc"><option>3</option><option selected>5</option><option>8</option></select></label>'+
+    '<label class="zk-lab" style="color:inherit;flex:1;min-width:260px">Type <b>'+esc(word)+'</b> to confirm<input class="zk-in" id="cw-typed" autocomplete="off" oninput="cwTyped(this)"></label></div>'+
+    '<div class="zk-row"><button class="btn btn-p" id="cw-go" disabled style="background:#b91c1c;border-color:#b91c1c" onclick="cwRun()">'+(bk.length?'⬇ Download backup & delete':'🗑 Delete without backup')+'</button>'+
+    '<button class="btn btn-o" onclick="$(\'cw-confirm\').innerHTML=\'\'">Cancel</button></div></div>';
+  $('cw-confirm').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function cwTyped(inp){const b=$('cw-go');if(b)b.disabled=inp.value.trim()!==CW.word;}
+
+// ── Backup files ────────────────────────────────────────────────────────
+function cwStamp(){return new Date().toISOString().slice(0,16).replace(/[:T]/g,'-');}
+function cwSafeName(s){return String(s||'account').replace(/[^\w.-]+/g,'_').slice(0,40);}
+function cwDownloadBackup(keys){
+  if(!keys.length) return {ok:true,files:[]};
+  const stamp=cwStamp(),base='zuper-backup_'+cwSafeName(CW.acct)+'_'+stamp;
+  const files=[];
+  // JSON — complete records, the faithful copy.
+  const payload={account:CW.acct,api_base:baseUrl(),exported_at:new Date().toISOString(),tool:'Zuper Data Manager — Account cleanup',
+    modules:Object.fromEntries(keys.map(k=>[k,{label:MODULES[k].label,count:CW.data[k].recs.length,records:CW.data[k].recs}]))};
+  zkDl(JSON.stringify(payload),base+'.json','application/json');files.push(base+'.json');
+  // Excel — one sheet per module, readable copy (nested values as JSON text).
+  if(window.XLSX){
+    try{
+      const wb=XLSX.utils.book_new(),used=new Set();
+      keys.forEach(k=>{
+        const rows=CW.data[k].recs.map(r=>{const o={};for(const f in r){const v=r[f];let s=v==null?'':(typeof v==='object'?JSON.stringify(v):v);if(typeof s==='string'&&s.length>32000)s=s.slice(0,32000)+'…[truncated — see JSON]';o[f]=s;}return o;});
+        let name=MODULES[k].label.replace(/[\[\]:*?\/\\]/g,' ').slice(0,31),n=2;
+        while(used.has(name)) name=name.slice(0,28)+' '+(n++);
+        used.add(name);
+        XLSX.utils.book_append_sheet(wb,rows.length?XLSX.utils.json_to_sheet(rows):XLSX.utils.aoa_to_sheet([['(empty)']]),name);
+      });
+      XLSX.writeFile(wb,base+'.xlsx');files.push(base+'.xlsx');
+    }catch(e){console.warn('[ZDM] cleanup Excel backup failed',e);return {ok:true,files,warn:'Excel backup failed ('+e.message+') — the JSON backup has everything.'};}
+  }else return {ok:true,files,warn:'Excel library not loaded — only the JSON backup was saved.'};
+  return {ok:true,files};
+}
+function cwBackupOnly(){
+  const keys=CW_ORDER.filter(k=>CW.data[k]&&CW.data[k].state==='ok'&&CW.data[k].n>0&&CW.backup[k]);
+  if(!keys.length) return zkMsg('Tick “Back up” on at least one module.','warn');
+  const r=cwDownloadBackup(keys);
+  zkMsg('⬇ Backup downloaded: '+r.files.map(esc).join(', ')+(r.warn?' — ⚠ '+esc(r.warn):''),r.warn?'warn':'ok');
+}
+
+// ── Delete one record ───────────────────────────────────────────────────
+async function cwHit(key,uid){
+  const cfg=MODULES[key],base=cwBaseFor(cfg);
+  if(typeof cfg.preDelete==='function'){
+    const pre=await cfg.preDelete(uid,base);
+    if(pre&&pre.ok===false) return pre;
+  }
+  let path=cfg.delUrl?cfg.delUrl(uid):cfg.del+'/'+encodeURIComponent(uid);
+  if(key==='recurring_jobs'){
+    // Generated jobs go with the recurrence only when the operator is wiping Jobs too.
+    const assoc=CW.sel.has('jobs');
+    path+='?delete_associate_jobs='+assoc+'&delete_future_jobs_only=false';
+  }
+  const url=base+path;
+  for(let attempt=0;attempt<4;attempt++){
+    let res;
+    try{res=await fetch(url,{method:'DELETE',headers:hdrs()});}
+    catch(e){if(attempt<3){await _pDelay(800*(attempt+1));continue;}return {ok:false,msg:'Network: '+e.message};}
+    if(res.ok) return {ok:true,msg:res.status+' deleted'};
+    if(res.status===404) return {ok:true,gone:true,msg:'404 already gone'};
+    if(_pRetryable(res.status)&&attempt<3){await _pDelay(_pBackoff(res,attempt));continue;}
+    let d='';try{const b=await res.json();d=b.message||b.error||JSON.stringify(b).slice(0,120);}catch(e){}
+    return {ok:false,msg:res.status+' '+d};
+  }
+  return {ok:false,msg:'gave up after retries'};
+}
+
+// ── Run ─────────────────────────────────────────────────────────────────
+async function cwRun(){
+  if(CW.running) return;
+  const keys=CW_ORDER.filter(k=>CW.data[k]&&CW.data[k].state==='ok'&&CW.data[k].n>0);
+  if(!keys.length) return;
+  if(CW.base!==baseUrl()) return zkMsg('The connected account changed since the count — count again.','err');
+  const bk=keys.filter(k=>CW.backup[k]);
+  const toBin=bk.length&&$('cw-bin')&&$('cw-bin').checked;
+  const conc=parseInt(($('cw-conc')||{}).value)||5;
+  $('cw-confirm').innerHTML='';
+  const run=$('cw-run');
+  run.innerHTML='<div class="zk-card"><h4>④ Running</h4><div id="cw-prog" class="jt-note"></div>'+
+    '<div style="height:8px;background:var(--border);border-radius:4px;margin:8px 0;overflow:hidden"><div id="cw-bar" style="height:100%;width:0;background:#b91c1c;transition:width .2s"></div></div>'+
+    '<div class="zk-row"><button class="btn btn-o" id="cw-pause" onclick="cwPause()">⏸ Pause</button><button class="btn btn-o" id="cw-stop" onclick="cwStop()">✕ Stop</button></div>'+
+    '<table class="zk-tbl"><thead><tr><th>Module</th><th>Deleted</th><th>Already gone</th><th>Skipped</th><th>Failed</th><th>Status</th></tr></thead><tbody id="cw-res"></tbody></table>'+
+    '<div class="zk-log" id="cw-log" style="margin-top:8px"></div><div id="cw-done"></div></div>';
+  run.scrollIntoView({behavior:'smooth',block:'start'});
+  const L=s=>{const l=$('cw-log');if(l){l.textContent+=s+'\n';l.scrollTop=l.scrollHeight;}};
+  CW.running=true;CW.paused=false;CW.stop=false;CW.log=[];ZK.busy=true;
+
+  // 1. Backup before the first DELETE. If it throws, nothing is deleted.
+  if(bk.length){
+    try{
+      const r=cwDownloadBackup(bk);
+      L('⬇ Backup downloaded: '+r.files.join(', ')+(r.warn?'  ⚠ '+r.warn:''));
+    }catch(e){
+      CW.running=false;ZK.busy=false;
+      L('✗ Backup failed: '+e.message+' — nothing was deleted.');
+      return zkMsg('✗ Backup failed, so nothing was deleted: '+esc(e.message),'err');
+    }
+    await _pDelay(1200); // let the browser start the downloads
+  }
+
+  const res={};keys.forEach(k=>res[k]={ok:0,gone:0,skip:0,fail:0,state:'waiting',okRecs:[]});
+  const total=keys.reduce((s,k)=>s+CW.data[k].n,0);let done=0;
+  const paint=()=>{
+    const b=$('cw-res');if(b) b.innerHTML=keys.map(k=>{const r=res[k];return '<tr><td>'+esc(MODULES[k].label)+'</td><td>'+r.ok+'</td><td>'+r.gone+'</td><td>'+r.skip+'</td><td>'+(r.fail?'<b style="color:#b91c1c">'+r.fail+'</b>':0)+'</td><td>'+esc(r.state)+'</td></tr>';}).join('');
+    const bar=$('cw-bar');if(bar) bar.style.width=(total?Math.round(done/total*100):100)+'%';
+    const p=$('cw-prog');if(p) p.textContent=done.toLocaleString()+' / '+total.toLocaleString()+' processed'+(CW.paused?' — paused':'');
+  };
+  paint();
+  const doneUids=new Set();   // "<del path>|<uid>" — PO and Material Orders share a resource
+  try{
+    for(const k of keys){
+      if(CW.stop) break;
+      const cfg=MODULES[k],recs=CW.data[k].recs,r=res[k];
+      r.state='deleting';paint();L('── '+cfg.label+' ('+recs.length+')');
+      let i=0;
+      const worker=async()=>{
+        while(true){
+          if(CW.stop) return;
+          while(CW.paused&&!CW.stop) await _pDelay(200);
+          const j=i++;if(j>=recs.length) return;
+          const rec=recs[j],uid=cwUidOf(rec,cfg),dk=(cfg.del||k)+'|'+uid;
+          let out;
+          if(doneUids.has(dk)) out={skip:true,msg:'already deleted as another module'};
+          else if(k==='user'&&cwIsAdmin(rec)) out={skip:true,msg:'admin user — protected'};
+          else if(typeof cfg.canDelete==='function'&&cfg.canDelete(rec)) out={skip:true,msg:cfg.canDelete(rec)};
+          else out=await cwHit(k,uid);
+          if(out.skip){r.skip++;}
+          else if(out.ok){doneUids.add(dk);if(out.gone)r.gone++;else{r.ok++;r.okRecs.push(rec);}}
+          else{r.fail++;L('✗ '+cfg.label+' '+uid+' — '+out.msg);}
+          CW.log.push({module:cfg.label,uid,name:_histName(rec),result:out.skip?'skipped':out.ok?(out.gone?'already gone':'deleted'):'failed',message:out.msg||''});
+          done++;if(done%5===0||j===recs.length-1) paint();
+        }
+      };
+      await Promise.all(Array.from({length:Math.min(conc,recs.length)},worker));
+      r.state=CW.stop?'stopped':(r.fail?'done with failures':'✓ done');paint();
+      L('   '+cfg.label+': '+r.ok+' deleted, '+r.gone+' already gone, '+r.skip+' skipped, '+r.fail+' failed');
+      if(r.okRecs.length&&toBin&&CW.backup[k]) zkMirrorDeletes(k,r.okRecs,cfg);
+      if(typeof slackAudit==='function') slackAudit({mode:'account-cleanup:'+k,total:recs.length,ok:r.ok+r.gone,fail:r.fail,cancelled:CW.stop}).catch(()=>{});
+    }
+  }finally{
+    CW.running=false;CW.paused=false;ZK.busy=false;
+    ['cw-pause','cw-stop'].forEach(id=>{const b=$(id);if(b)b.style.display='none';});
+  }
+  paint();
+  const sum=keys.reduce((a,k)=>({ok:a.ok+res[k].ok+res[k].gone,fail:a.fail+res[k].fail}),{ok:0,fail:0});
+  $('cw-done').innerHTML='<div class="msg msg-'+(sum.fail||CW.stop?'warn':'ok')+'" style="display:block;margin-top:8px">'+
+    (CW.stop?'⚠ Stopped. ':'✓ Finished. ')+sum.ok.toLocaleString()+' record(s) removed, '+sum.fail.toLocaleString()+' failed.</div>'+
+    '<div class="zk-row"><button class="btn btn-o" onclick="cwDownloadLog()">⬇ Download log (CSV)</button>'+
+    '<button class="btn btn-p" onclick="cwCount()">↻ Count again to verify</button>'+
+    (sum.fail?'<span class="jt-note">Failures are usually records Zuper protects (system statuses, records still referenced). Count again and re-run to retry what is left.</span>':'')+'</div>';
+  // The counts above are stale now — Count again re-reads the account.
+  CW.data={};{const cb=$('cw-counts');if(cb)cb.innerHTML='';}
+}
+function cwPause(){CW.paused=!CW.paused;const b=$('cw-pause');if(b)b.textContent=CW.paused?'▶ Resume':'⏸ Pause';}
+function cwStop(){if(confirm('Stop after the deletes already in flight?')){CW.stop=true;CW.paused=false;}}
+function cwDownloadLog(){
+  if(!CW.log.length) return;
+  zfCsvDl([['module','uid','name','result','message'],...CW.log.map(x=>[x.module,x.uid,x.name,x.result,x.message])],'account-cleanup-log_'+cwSafeName(CW.acct)+'_'+cwStamp()+'.csv');
+}
+
+// Toolkit nav entry (Account group).
+(function(){const acc=ZK_NAV.find(g=>g[0]==='Account');if(acc&&!acc[1].some(x=>x[0]==='cleanup'))acc[1].push(['cleanup','🧹','Account cleanup (delete all)']);})();
 </script>
   <script src="../assets/back-link.js"></script>
 <script src="../assets/zuper-panel-bridge.js"></script>
