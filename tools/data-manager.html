@@ -15087,14 +15087,19 @@ async function cwCount(){
 // columns (as the main table shows them), top 6 values + "other".
 function cwBreakdown(k){
   const cfg=MODULES[k],recs=CW.data[k].recs;
-  const cols=(cfg.cols||[]).filter(c=>/status|type|category|role|active|linked|repeats/i.test(c.h)).slice(0,2);
+  const cols=(cfg.cols||[]).filter(c=>/status|type|category|role|active|linked|repeats/i.test(c.h));
   return cols.map(c=>{
-    const m=new Map();
-    recs.forEach(r=>{const v=fmt(getF(r,c.f));m.set(v,(m.get(v)||0)+1);});
+    const m=new Map();let blank=0,num=0;
+    recs.forEach(r=>{const v=String(fmt(getF(r,c.f))).trim().replace(/\s+/g,' ');
+      if(v==='—'||v==='?'||v==='') blank++;
+      if(/^-?\d+(\.\d+)?$/.test(v)) num++;
+      m.set(v,(m.get(v)||0)+1);});
+    // A column the list data never fills ("— 1,116") or a count column ("Statuses: 4") says nothing.
+    if(blank===recs.length||num>recs.length*0.8) return null;
     const top=[...m.entries()].sort((a,b)=>b[1]-a[1]);
     const shown=top.slice(0,6),rest=top.slice(6).reduce((s,x)=>s+x[1],0);
     return {h:c.h,items:shown.concat(rest?[['other',rest]]:[])};
-  }).filter(b=>b.items.length);
+  }).filter(b=>b&&b.items.length).slice(0,2);
 }
 function cwSummaryHtml(keys,total,loading){
   const tiles=keys.map(k=>{
@@ -15105,7 +15110,7 @@ function cwSummaryHtml(keys,total,loading){
     return '<div style="border:1px solid var(--border);border-radius:9px;padding:9px 11px;background:var(--card)'+(d.state==='ok'&&d.n?';cursor:pointer" onclick="cwTogglePrev(\''+k+'\',true)" title="Show a preview"':'"')+'>'+
       '<div style="font-size:.7rem;color:var(--text-sub);font-weight:600">'+lab+'</div>'+
       '<div style="font-size:1.45rem;font-weight:800;line-height:1.2">'+num+'</div>'+
-      (bd?'<div style="font-size:.66rem;color:var(--text-sub);line-height:1.4">'+bd.items.slice(0,3).map(([v,n])=>esc(v)+' '+n.toLocaleString()).join(' · ')+'</div>':'')+
+      (bd?'<div style="font-size:.66rem;color:var(--text-sub);line-height:1.4">'+esc(bd.h)+': '+bd.items.slice(0,3).map(([v,n])=>esc(v)+' '+n.toLocaleString()).join(' · ')+'</div>':'')+
       '</div>';
   }).join('');
   return '<div class="zk-card"><h4>Summary — '+(loading?'counting…':total.toLocaleString()+' record(s) in '+keys.filter(k=>CW.data[k].state==='ok'&&CW.data[k].n).length+' module(s)')+'</h4>'+
